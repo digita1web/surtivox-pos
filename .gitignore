@@ -31,6 +31,7 @@ apps/mobile/android/keystore.properties
 
 # Editor / AI tool configs
 .claude/
+CLAUDE.md
 
 # Built app bundles (not tracked)
 *.aab

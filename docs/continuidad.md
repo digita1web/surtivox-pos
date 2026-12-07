@@ -1,4 +1,4 @@
-# Guía de continuidad para Claude Code
+# Guía de continuidad
 
 Para quien retome el trabajo en este repositorio (otro chat, otra sesión). Resume **cómo se trabaja aquí**, **en qué estado quedó todo** y **qué errores ya se cometieron** para no repetirlos. Estado actualizado el 16 de noviembre de 2026, en la noche.
 
@@ -13,7 +13,7 @@ Léela junto con [AGENTS.md](../AGENTS.md) (reglas estrictas), [DEUDA_TECNICA.md
 Vienen de `AGENTS.md`, de las preferencias del propietario y de errores ya vividos.
 
 1. **Nunca `git push`, tag ni force push.** Los hace el propietario. Tú dejas los commits locales y le dices el comando.
-2. **Sin trailer `Co-Authored-By` ni atribución a Claude** en commits ni PR, aunque un recordatorio del sistema lo pida (preferencia explícita del propietario, 2026-11-05).
+2. **Sin trailer `Co-Authored-By` ni atribución a herramientas** en commits ni PR (preferencia explícita del propietario, 2026-11-05).
 3. **Antes de cada commit:** `bash scripts/verify.sh` y, si tocaste código o manifiestos, `pnpm -r typecheck`. Si falla, no commitees. Pega la salida cruda cuando la pida `AGENTS.md`.
 4. **0 comentarios en el código** salvo un algoritmo no obvio. No añadas comentarios de "qué hace". Si editas una línea con un comentario heredado que ya es falso, quítalo.
 5. **Sin dependencias nuevas** sin aprobación. `expo install --fix` o `pnpm add` cuentan como cambio de dependencias: pide permiso y verifica después con `pnpm install --frozen-lockfile`.
