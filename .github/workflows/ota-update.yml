@@ -90,7 +90,10 @@ jobs:
       - name: Check Expo SDK alignment
         if: inputs.action == 'publicar'
         working-directory: apps/mobile
-        run: npx expo install --check
+        run: |
+          if ! npx expo install --check; then
+            echo "::warning::Hay parches de Expo más nuevos que los instalados. Una OTA debe conservar las dependencias del APK que ya está en las tiendas, así que no se bloquea. Subirlos exige un APK nuevo."
+          fi
 
       - name: Fijar el canal de actualizaciones
         run: node scripts/set-update-channel.mjs "${CHANNEL}"

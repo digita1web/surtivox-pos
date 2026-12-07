@@ -182,6 +182,13 @@ test('una OTA pasa el gate completo, fija el canal, calcula la huella y en produ
   assert.match(compare, /runtime-info\.mjs check/);
 });
 
+test('en una OTA los parches nuevos de Expo solo avisan, porque no pueden cambiar las dependencias del APK instalado', () => {
+  const check = script(ota, 'Check Expo SDK alignment');
+  assert.match(check, /if ! npx expo install --check; then\n\s+echo "::warning::/);
+  assert.doesNotMatch(check, /exit 1/);
+  assert.match(step(build, 'Check Expo SDK alignment'), /run: npx expo install --check\n?$/);
+});
+
 test('eas-cli va fijado a una versión exacta, con --environment, y los inputs nunca se interpolan dentro de un run', () => {
   const uses = [...ota.matchAll(/eas-cli@([^\s]+)/g)].map((m) => m[1]);
   assert.equal(uses.length, 2);
