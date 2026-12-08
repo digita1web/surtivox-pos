@@ -1,6 +1,6 @@
 # Diseño: cantidades fraccionarias
 
-Estado: propuesta, sin implementar. Fecha: 8 de diciembre de 2026.
+Estado: decisiones cerradas. Paso 1 hecho (`e3ac1bc`); los pasos 2 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
 
 ## Para qué
 
@@ -42,6 +42,8 @@ Por qué tres decimales: cubre gramos (1 kg = 1000 g) y milímetros (1 m = 1000 
 - Los respaldos JSON antiguos no llevan la escala nueva. La restauración debe reconocer la versión del respaldo y multiplicar por 1000.
 
 ## Orden de trabajo (método rojo/verde en cada paso)
+
+Paso 1 hecho: `computeLine` acepta `qty` (milésimas) además de `quantity` (unidades enteras), y el camino viejo no cambia. Es una convivencia transitoria para migrar los llamadores de a uno sin romper nada; al final del paso 4 se retira `quantity`.
 
 1. Tipo `Qty`, conversiones y `computeLine` con pruebas: enteros idénticos a hoy, fracciones, redondeo, límites, entradas inválidas.
 2. Migración `0014` con una prueba que parte de la base de `0013` con datos reales de prueba, y comprueba que el stock y los totales de ventas siguen iguales antes y después.

@@ -395,3 +395,4 @@ Abierto, descubierto o confirmado en esta auditoría:
 - Venta con producto en borrador; fiado con abono, anulación y devolución a la cuenta; anular dos veces desde dos teléfonos.
 - OTA: publicar una actualización al canal y comprobar que llega al APK de CI (hoy no puede llegar a los APK anteriores a `afbb426`).
 - Tarjeta "Activado, pero aún no se ha sincronizado" con la nube activa (no se probó para no escribir en el Worker).
+- **Cantidades fraccionarias, paso 1** (`e3ac1bc`, 2026-12-08 16:51). El núcleo ya tiene `Qty` (milésimas) y `computeLine` acepta `qty`. Verificado con pruebas y dos mutaciones. Pendiente: migración `0014`, operaciones de venta, interfaz, respaldos y sincronización (`docs/cantidades-fraccionarias.md`). Nada de esto toca aún los datos de las tiendas.
