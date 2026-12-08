@@ -1,6 +1,6 @@
 # Diseño: cantidades fraccionarias
 
-Estado: decisiones cerradas. Pasos 1 (`e3ac1bc`) y 2 (`d804772`) hechos; los pasos 3 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
+Estado: decisiones cerradas. Pasos 1, 2 y 3 hechos (`e3ac1bc`, `d804772` y `3044e76`, `ef09982`, `5237b58`); los pasos 4 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
 
 ## Para qué
 
@@ -53,9 +53,29 @@ Paso 1 hecho: `computeLine` acepta `qty` (milésimas) además de `quantity` (uni
 6. Sincronización y Worker: versión de esquema 3.
 7. Un solo cambio que toque la base de datos, publicado primero por `preview`.
 
+## Estado del paso 3 (capa de operaciones)
+
+Hecho y probado: venta, devoluciones, anulación, informes de ventas, conteo de inventario, compras, stock inicial de un producto nuevo, actualización del umbral de stock bajo y catálogo de arranque. Todo lo que escribe cantidades en la base lo hace en milésimas, con la guarda de fracciones sobre la tabla `units`: un producto por unidad rechaza 1,5 y la venta rápida solo admite enteros. La guarda no se fía de lo que mande la pantalla.
+
+Hallazgos del paso, que el diseño no había previsto:
+
+- **El dinero por cantidad estaba repartido por todo el código**, no solo en el cálculo del carrito: `reportOps` (costo de lo vendido y de lo devuelto), `countReport` (valor de las diferencias), `countDiff` y las compras multiplicaban cantidad por costo. Con milésimas cada una habría dado un valor mil veces mayor. Mi búsqueda por patrones de texto encontró cuatro y se dejó dos sin ver; las pruebas fueron lo que los encontró. Para una lista fiable hay que revisar a mano, no confiar en una expresión regular.
+- **El vocabulario de unidades de la app ya existía** y mi primer catálogo lo ignoraba. Se corrigió la migración 0014, que no se había publicado.
+- `createPurchase`, `createProduct` y `updateProductFields` vivían en `repos.ts` y no se podían probar; se extrajeron a `purchaseOps.ts` y `productOps.ts`.
+- Al editar un producto, el umbral se habría multiplicado otra vez por mil al guardar; ya es simétrico.
+
+Todavía **no sirve para publicar**. Hecho en las pantallas solo lo mínimo para que compile y no se corrompan datos: los puntos de contacto convierten con `qtyFromUnits` y siguen trabajando con enteros.
+
+## Pendiente del paso 4 (lectura y pantallas), inventario verificado
+
+- `repos.ts`: `Product.stock`, `isLowStock` y `DEFAULT_LOW_STOCK` (5) se comparan con stock en milésimas; la consulta de stock bajo usa `COALESCE(umbral, 5)` (debería ser 5000); `item_count` de ventas y compras, "más vendidos", los puntos de venta de la sugerencia de reposición y la exportación de ventas leen cantidades sin escalar.
+- Pantallas que muestran o escriben cantidades: carrito (`CartBar`, `CheckoutSheet`), tarjetas de producto, `ReceiptModal`, `QuickSaleModal`, `scan`, `reports`, `sale/[id]` (devolución), `stock-count`, `add-product` (stock inicial y actual), `new-purchase`, `reorder` y `unitLabel.stockLabel`.
+- La interfaz debe leer la bandera de fracción para permitir decimales solo donde corresponde, y ofrecer `m`, `cm` y `gal` en la lista de unidades.
+- `lineProfit` y otras funciones del núcleo siguen aceptando enteros: revisar quién las usa.
+
 ## Estado del paso 2 y advertencias
 
-La migración `0014_fractional_quantities` ya existe en la rama. Multiplica por 1000 las siete columnas de cantidad y crea la tabla `units` (once unidades; metro, centímetro, kilogramo, gramo, litro y galón admiten fracciones).
+La migración `0014_fractional_quantities` ya existe en la rama. Multiplica por 1000 las siete columnas de cantidad y crea la tabla `units` con quince unidades: las doce que la aplicación ya ofrecía (`unit`, `pcs`, `pack`, `box`, `dozen`, `bulto`, `bottle`, `kg`, `g`, `L`, `ml`, `lb`) más `m`, `cm` y `gal`. Admiten fracciones las que se miden: `kg`, `g`, `L`, `ml`, `lb`, `m`, `cm` y `gal`.
 
 - **No debe llegar a `main` ni publicarse sola.** El código de la aplicación todavía lee las cantidades como unidades: con esta migración, el stock de todas las tiendas se vería multiplicado por mil. Solo se publica junto con los pasos 3 a 5.
 - **La sincronización con la nube lo rompería** si se deja para después. Las tablas de líneas son de solo añadir (`append`): las filas ya subidas a la nube conservan la escala vieja y no se vuelven a subir, así que otro teléfono que las descargue vería cantidades mil veces menores. El paso 6 tiene que resolverlo: subir `SYNC_SCHEMA_VERSION` a 3, que el Worker convierta lo guardado o que los teléfonos vuelvan a subirlo todo, y que un teléfono con versión vieja no mezcle escalas.
