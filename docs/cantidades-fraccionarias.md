@@ -58,12 +58,33 @@ Por qué tres decimales: cubre gramos (1 kg = 1000 g) y milímetros (1 m = 1000 
 - **Superficie grande.** Tocar 14 pantallas y 14 consultas aumenta la probabilidad de un descuadre en el stock. Mitiga: una función única de presentación y pruebas de cableado que impidan mostrar milésimas crudas.
 - **Redondeo.** Un nuevo punto de redondeo exige una decisión del propietario: redondear por línea o al total.
 
-## Decisiones abiertas del propietario
+## Evidencia: cómo lo resuelven otros proyectos
 
-1. ¿Tres decimales, o dos? Tres cubre gramos y milímetros; dos simplifica.
-2. ¿Redondeo por línea (propuesto) o al total de la venta?
-3. ¿Qué paso tiene la entrada de cantidades fraccionarias (0,1; 0,5)? Podría depender de la unidad del producto.
-4. ¿Se agrega ya el campo de unidad "metro" al catálogo de productos precargados? Es el pendiente 7 de `continuidad.md`.
+Se leyó el código fuente de cuatro proyectos de punto de venta de código abierto (8 de diciembre de 2026). Solo se tomaron ideas de diseño y comportamiento. No se copió código: dos de ellos son GPL y OSPOS exige conservar su pie de página.
+
+| Tema | OSPOS (MIT con cláusula) | ERPNext y POS Awesome (GPL) | InfoShop y qpos (MIT) |
+|---|---|---|---|
+| Almacenamiento de la cantidad | `decimal(15,3)`. Los decimales que se muestran son una opción (`quantity_decimals`, por defecto 0). El código de barras con peso divide por 1000 | Precisión de decimales configurable de 2 a 9. El factor de conversión entre unidades se guarda con 9 decimales | InfoShop: `decimal(10,2)`. qpos: entero, no puede vender fracciones |
+| Importe de una línea | `cantidad × precio` con precisión arbitraria (`bcmul`), sin redondear la línea. Solo se redondea el descuento (mitad hacia arriba) | `importe = redondear(precio × cantidad, precisión)` en cada línea; después suma | qpos redondea totales con `round(float, 2)`: dinero en coma flotante |
+| Ajuste final | Modo de redondeo de efectivo con siete variantes (incluidas redondear hacia arriba o abajo y a cinco centavos). Guarda `cash_adjustment_amount` | `rounded_total` según la fracción monetaria más pequeña, y la diferencia queda registrada como `rounding_adjustment` | No tienen |
+| Cantidad entera obligatoria | No existe. Solo valida un decimal con signo | Bandera `must_be_whole_number` en la unidad ("marcar para no permitir fracciones") y validación en cada transacción | No tienen |
+| Paso de entrada | No hay | No hay. La cantidad es un campo de texto numérico; solo se puede ocultar los decimales | No tienen |
+| Catálogo de unidades | No existe. Solo `receiving_quantity` (unidades por paquete de compra) | Unidad con nombre, símbolo, código común CEFACT, categoría y la bandera anterior; por producto una tabla de conversiones | InfoShop: texto libre `unit_type` |
+
+Reglas de rondeo de ERPNext: su método por defecto es el redondeo bancario "heredado", pero ofrece el redondeo comercial. Surtivox ya usa redondeo comercial (mitad lejos de cero).
+
+## Decisiones, según la evidencia
+
+1. **Decimales: tres.** OSPOS guarda tres y mide el peso en gramos. ERPNext permite hasta nueve. Los proyectos de dos decimales o enteros son los menos maduros y no cubren gramos ni milímetros.
+2. **Redondeo: por línea**, a pesos enteros, como ERPNext. Razón: lo que se imprime en el recibo y, más adelante, en la factura electrónica son líneas, y su suma debe ser el total. [Inferencia] OSPOS lo evita no redondeando la línea y ajustando el efectivo al final. Ambos convergen en un **ajuste de efectivo explícito y aparte**, que Surtivox puede añadir más adelante sin cambiar este diseño.
+3. **Paso: no hay paso por producto.** Ninguno de los proyectos lo tiene. La cantidad se escribe como número y los botones más y menos suman uno. La protección es la bandera por unidad (`allow_fraction`): los productos "por unidad" no aceptan fracciones.
+4. **Unidad de medida: sí, con catálogo propio**, no solo texto libre. Una tabla pequeña (nombre, símbolo, `allow_fraction` y código estándar) sustituye al texto del producto, como en ERPNext. Semilla inicial: unidad, metro, centímetro, kilogramo, gramo, litro, galón, caja, paquete, par, docena. Las conversiones entre unidades (una caja de 100 tornillos) quedan para una segunda fase y usarían una precisión alta, como el factor de nueve decimales de ERPNext. El código estándar de la unidad es [Inferencia] el que la DIAN espera en la factura electrónica; hay que confirmarlo.
+
+### Ideas nuevas que surgieron
+
+- **Vender por monto:** OSPOS calcula la cantidad a partir de un total escrito ("véndeme $5.000 de esto") con `cantidad = total / precio`. Útil para granel y ferretería.
+- **Redondeo de efectivo:** en Colombia no circulan monedas pequeñas. Un ajuste de efectivo explícito resuelve ese redondeo sin tocar las líneas.
+- **El dinero de Surtivox ya es más estricto:** enteros exactos frente a la coma flotante con redondeo a precisión que usan ERPNext, qpos y otros.
 
 ## Fuera de alcance
 
