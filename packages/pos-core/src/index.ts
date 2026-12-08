@@ -1,5 +1,6 @@
 export * from './money.ts';
 export * from './pricing.ts';
+export * from './quantity.ts';
 export * from './profit.ts';
 export * from './csv.ts';
 export * from './suggestReorder.ts';
