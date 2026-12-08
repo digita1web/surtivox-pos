@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { qtyFromUnits } from '@surtivox/pos-core';
 
 export interface SeedProduct {
   code: string;
@@ -168,7 +169,7 @@ export async function seedColombianCatalog(db: SeedDatabase, storeId: string, id
         await db.runAsync(
           `INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,note,created_at,device_id)
            VALUES (?,?,?,'opening_stock',?,'opening','initial stock',?,?)`,
-          [ids.newId(), storeId, productId, product.stock, now, ids.deviceId],
+          [ids.newId(), storeId, productId, qtyFromUnits(product.stock), now, ids.deviceId],
         );
       }
       inserted += 1;

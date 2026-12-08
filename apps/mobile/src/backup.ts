@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { toCsv, parseCsv, fromMajorString, asMinor } from '@surtivox/pos-core';
+import { toCsv, parseCsv, fromMajorString, asMinor, qtyFromUnits } from '@surtivox/pos-core';
 import {
   listProducts, salesExportRows, findProductByBarcode, createProduct, updateProductFields, getStore, setLocalSetting,
 } from './repos';
@@ -224,7 +224,7 @@ export async function importProducts(store: Store): Promise<ImportResult | null>
       if (sellingPrice <= 0) { skipped++; continue; }
       const costPrice = iCost >= 0 ? fromMajorString(row[iCost]?.trim() || '0', dec) : asMinor(0);
       const taxBps = iTax >= 0 ? Math.max(0, Math.round((parseFloat(row[iTax]?.trim() || '0') || 0) * 100)) : 0;
-      const openingStock = iStock >= 0 ? Math.max(0, Math.floor(parseFloat(row[iStock]?.trim() || '0') || 0)) : 0;
+      const openingStock = qtyFromUnits(iStock >= 0 ? Math.max(0, Math.floor(parseFloat(row[iStock]?.trim() || '0') || 0)) : 0);
 
       const existing = barcode ? await findProductByBarcode(store.id, barcode) : null;
       if (existing) {

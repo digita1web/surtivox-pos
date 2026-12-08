@@ -13,3 +13,8 @@ export async function allowsFractionOn(db: Pick<SaleOpsDatabase, 'getFirstAsync'
   );
   return row?.allow === 1;
 }
+
+export async function unitAllowsFraction(db: Pick<SaleOpsDatabase, 'getFirstAsync'>, unit: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ allow: number }>('SELECT allow_fraction AS allow FROM units WHERE id=?', [unit]);
+  return row?.allow === 1;
+}

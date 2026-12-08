@@ -121,9 +121,9 @@ test('0014 deja el catálogo de unidades con la bandera de fracción', async () 
   const db = await dbBeforeMigration();
   await runMigrations(adapter(db), MIGRATIONS);
   const unidades = all(db, 'SELECT id, name, symbol, allow_fraction FROM units ORDER BY sort_order');
-  assert.deepEqual(unidades.map((u) => u.id), ['unit', 'm', 'cm', 'kg', 'g', 'l', 'gal', 'caja', 'paquete', 'par', 'docena']);
+  assert.deepEqual(unidades.map((u) => u.id), ['unit', 'pcs', 'pack', 'box', 'dozen', 'bulto', 'bottle', 'kg', 'g', 'L', 'ml', 'lb', 'm', 'cm', 'gal']);
   const fraccionables = unidades.filter((u) => u.allow_fraction === 1).map((u) => u.id);
-  assert.deepEqual(fraccionables, ['m', 'cm', 'kg', 'g', 'l', 'gal']);
+  assert.deepEqual(fraccionables, ['kg', 'g', 'L', 'ml', 'lb', 'm', 'cm', 'gal']);
   for (const u of unidades) assert.ok(String(u.name).length > 0 && String(u.symbol).length > 0, String(u.id));
 });
 
@@ -160,11 +160,28 @@ test('0014 sobre una base vacía no falla y no deja filas de más', async () => 
   const aplicadas = await runMigrations(adapter(db), MIGRATIONS);
   assert.equal(aplicadas.at(-1), '0014_fractional_quantities');
   assert.equal((all(db, 'SELECT COUNT(*) AS n FROM stock_movements')[0] as { n: number }).n, 0);
-  assert.equal((all(db, 'SELECT COUNT(*) AS n FROM units')[0] as { n: number }).n, 11);
+  assert.equal((all(db, 'SELECT COUNT(*) AS n FROM units')[0] as { n: number }).n, 15);
 });
 
 test('la integridad referencial sigue intacta tras 0014', async () => {
   const db = await dbBeforeMigration();
   await runMigrations(adapter(db), MIGRATIONS);
   assert.deepEqual(all(db, 'PRAGMA foreign_key_check'), []);
+});
+
+test('el catálogo de unidades cubre todas las unidades que la aplicación ofrece hoy', async () => {
+  const db = await dbBeforeMigration();
+  await runMigrations(adapter(db), MIGRATIONS);
+  const ids = all(db, 'SELECT id FROM units').map((r) => r.id);
+  for (const enUso of ['unit', 'pcs', 'pack', 'box', 'dozen', 'kg', 'g', 'L', 'ml', 'lb', 'bulto', 'bottle']) {
+    assert.ok(ids.includes(enUso), `falta la unidad ${enUso}`);
+  }
+});
+
+test('las unidades que se miden (libra, kilo, litro) admiten fracciones y las que se cuentan no', async () => {
+  const db = await dbBeforeMigration();
+  await runMigrations(adapter(db), MIGRATIONS);
+  const flag = (id: string) => (all(db, `SELECT allow_fraction AS a FROM units WHERE id='${id}'`)[0] as { a: number }).a;
+  for (const medida of ['kg', 'g', 'L', 'ml', 'lb', 'm', 'cm', 'gal']) assert.equal(flag(medida), 1, medida);
+  for (const conteo of ['unit', 'pcs', 'pack', 'box', 'dozen', 'bulto', 'bottle']) assert.equal(flag(conteo), 0, conteo);
 });

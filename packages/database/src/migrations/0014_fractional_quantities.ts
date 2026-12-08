@@ -20,17 +20,21 @@ CREATE TABLE units (
 );
 
 INSERT INTO units (id, name, symbol, allow_fraction, sort_order) VALUES
-  ('unit',    'Unidad',     'und',  0, 1),
-  ('m',       'Metro',      'm',    1, 2),
-  ('cm',      'Centímetro', 'cm',   1, 3),
-  ('kg',      'Kilogramo',  'kg',   1, 4),
-  ('g',       'Gramo',      'g',    1, 5),
-  ('l',       'Litro',      'l',    1, 6),
-  ('gal',     'Galón',      'gal',  1, 7),
-  ('caja',    'Caja',       'caja', 0, 8),
-  ('paquete', 'Paquete',    'paq',  0, 9),
-  ('par',     'Par',        'par',  0, 10),
-  ('docena',  'Docena',     'doc',  0, 11);
+  ('unit',   'Unidad',     'und',    0, 1),
+  ('pcs',    'Pieza',      'pza',    0, 2),
+  ('pack',   'Paquete',    'paq',    0, 3),
+  ('box',    'Caja',       'caja',   0, 4),
+  ('dozen',  'Docena',     'doc',    0, 5),
+  ('bulto',  'Bulto',      'bulto',  0, 6),
+  ('bottle', 'Botella',    'bot',    0, 7),
+  ('kg',     'Kilogramo',  'kg',     1, 8),
+  ('g',      'Gramo',      'g',      1, 9),
+  ('L',      'Litro',      'L',      1, 10),
+  ('ml',     'Mililitro',  'ml',     1, 11),
+  ('lb',     'Libra',      'lb',     1, 12),
+  ('m',      'Metro',      'm',      1, 13),
+  ('cm',     'Centímetro', 'cm',     1, 14),
+  ('gal',    'Galón',      'gal',    1, 15);
 
 UPDATE sale_items        SET quantity = quantity * 1000;
 UPDATE stock_movements   SET quantity_delta = quantity_delta * 1000;

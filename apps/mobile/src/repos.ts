@@ -9,6 +9,8 @@ import {
   type SalesPoint,
 } from '@surtivox/pos-core';
 import { getDb } from './db';
+import { createProductOn, updateProductFieldsOn, type NewProductInput, type ProductFieldsInput } from './productOps';
+import { createPurchaseOn, type PurchaseLine, type PurchaseReceipt } from './purchaseOps';
 import { currencyConfigFor } from './branding';
 import { newId, DEVICE_ID } from './id';
 import { voidSaleOn } from './saleOps';
@@ -253,39 +255,8 @@ export async function findProductByBarcode(storeId: string, barcode: string): Pr
   );
 }
 
-export async function createProduct(input: {
-  storeId: string;
-  name: string;
-  barcode?: string | null;
-  imageUri?: string | null;
-  sellingPrice: Minor;
-  costPrice: Minor;
-  taxBps: number;
-  openingStock: number;
-  sku?: string | null;
-  unit?: string | null;
-  categoryId?: string | null;
-  lowStockThreshold?: number | null;
-}): Promise<string> {
-  const db = getDb();
-  const id = newId();
-  const now = Date.now();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO products (id,store_id,category_id,name,sku,barcode,image_uri,cost_price,selling_price,unit,track_inventory,low_stock_threshold,tax_bps,active,created_at,updated_at,device_id,version)
-       VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,1,?,?,?,1)`,
-      [id, input.storeId, input.categoryId ?? null, input.name, input.sku?.trim() || null, input.barcode?.trim() || null, input.imageUri || null,
-        input.costPrice, input.sellingPrice, input.unit?.trim() || 'unit', input.lowStockThreshold ?? null, input.taxBps, now, now, DEVICE_ID],
-    );
-    if (input.openingStock > 0) {
-      await db.runAsync(
-        `INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,note,created_at,device_id)
-         VALUES (?,?,?,'opening_stock',?, 'opening', 'initial stock', ?, ?)`,
-        [newId(), input.storeId, id, input.openingStock, now, DEVICE_ID],
-      );
-    }
-  });
-  return id;
+export async function createProduct(input: NewProductInput): Promise<string> {
+  return createProductOn(getDb(), { newId, deviceId: DEVICE_ID }, input);
 }
 
 export async function createDraftProduct(input: {
@@ -974,51 +945,12 @@ export async function createSupplier(input: {
   return id;
 }
 
-export interface PurchaseLine { productId: string; name: string; quantity: number; unitCost: Minor }
-export interface PurchaseReceipt { referenceNo: string; total: Minor; itemCount: number }
+export type { PurchaseLine, PurchaseReceipt } from './purchaseOps';
 
-/**
- * Receive a purchase atomically: writes purchases + purchase_items, restocks
- * each product with a positive 'purchase' movement, and updates the product's
- * cost_price to the latest cost (past sale snapshots are untouched).
- */
 export async function createPurchase(
   storeId: string, supplierId: string | null, lines: PurchaseLine[], note?: string,
 ): Promise<PurchaseReceipt> {
-  const valid = lines.filter((l) => l.quantity > 0);
-  if (valid.length === 0) throw new Error('Agrega al menos un artículo a la compra');
-  const db = getDb();
-  const now = Date.now();
-  const purchaseId = newId();
-  const total = valid.reduce((n, l) => n + l.unitCost * l.quantity, 0);
-  const countRow = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM purchases');
-  const referenceNo = `PO-${String((countRow?.c ?? 0) + 1).padStart(4, '0')}`;
-
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO purchases (id,store_id,supplier_id,reference_no,total,note,status,purchased_at,created_at,updated_at,device_id,version)
-       VALUES (?,?,?,?,?,?, 'received', ?,?,?,?,1)`,
-      [purchaseId, storeId, supplierId, referenceNo, total, note?.trim() || null, now, now, now, DEVICE_ID],
-    );
-    for (const l of valid) {
-      await db.runAsync(
-        `INSERT INTO purchase_items (id,purchase_id,product_id,product_name_snapshot,unit_cost,quantity,line_total,created_at,device_id)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [newId(), purchaseId, l.productId, l.name, l.unitCost, l.quantity, l.unitCost * l.quantity, now, DEVICE_ID],
-      );
-      await db.runAsync(
-        `INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,reference_id,created_at,device_id)
-         VALUES (?,?,?,'purchase',?, 'purchase', ?, ?, ?)`,
-        [newId(), storeId, l.productId, l.quantity, purchaseId, now, DEVICE_ID],
-      );
-      await db.runAsync(
-        `UPDATE products SET cost_price=?, updated_at=?, version=version+1 WHERE id=?`,
-        [l.unitCost, now, l.productId],
-      );
-    }
-  });
-
-  return { referenceNo, total: total as Minor, itemCount: valid.length };
+  return createPurchaseOn(getDb(), { newId, deviceId: DEVICE_ID }, storeId, supplierId, lines, note);
 }
 
 export interface PurchaseSummary {
@@ -1038,25 +970,8 @@ export async function listPurchases(storeId: string, limit = 50): Promise<Purcha
 /* ------------------------------ csv backup ------------------------------ */
 
 /** Update editable product fields (used by CSV import for existing products). */
-export async function updateProductFields(input: {
-  id: string; name: string; sellingPrice: Minor; costPrice: Minor; taxBps: number; barcode?: string | null;
-  // Optional: omitted keys are left untouched (CSV import only sets the basics).
-  sku?: string | null; unit?: string | null; categoryId?: string | null; lowStockThreshold?: number | null; imageUri?: string | null;
-}): Promise<void> {
-  const sets = ['name=?', 'selling_price=?', 'cost_price=?', 'tax_bps=?', 'barcode=?'];
-  const args: (string | number | null)[] = [input.name.trim(), input.sellingPrice, input.costPrice, input.taxBps, input.barcode?.trim() || null];
-  const opt = (col: string, key: keyof typeof input, val: string | number | null) => {
-    if (input[key] !== undefined) { sets.push(`${col}=?`); args.push(val); }
-  };
-  opt('sku', 'sku', input.sku?.trim() || null);
-  opt('unit', 'unit', input.unit?.trim() || 'unit');
-  opt('category_id', 'categoryId', input.categoryId ?? null);
-  opt('low_stock_threshold', 'lowStockThreshold', input.lowStockThreshold ?? null);
-  opt('image_uri', 'imageUri', input.imageUri ?? null);
-  await getDb().runAsync(
-    `UPDATE products SET ${sets.join(', ')}, updated_at=?, version=version+1 WHERE id=?`,
-    [...args, Date.now(), input.id],
-  );
+export async function updateProductFields(input: ProductFieldsInput): Promise<void> {
+  await updateProductFieldsOn(getDb(), input);
 }
 
 export async function getProduct(id: string): Promise<Product | null> {

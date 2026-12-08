@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-na
 import { showAlert } from '../src/pos/alert';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { fromMajorString, asMinor } from '@surtivox/pos-core';
+import { fromMajorString, asMinor, qtyFromUnits } from '@surtivox/pos-core';
 import { listProducts, listSuppliers, createPurchase, type Product, type Supplier, type PurchaseLine } from '../src/repos';
 import { useSession, currencyOf } from '../src/session';
 import { usePurchaseDraft } from '../src/purchaseDraft';
@@ -53,7 +53,7 @@ export default function NewPurchase() {
     try {
       const lines: PurchaseLine[] = products
         .filter((p) => (draft.qty[p.id] ?? 0) > 0)
-        .map((p) => ({ productId: p.id, name: p.name, quantity: draft.qty[p.id]!, unitCost: asMinor(parseCost(p.id)) }));
+        .map((p) => ({ productId: p.id, name: p.name, quantity: qtyFromUnits(draft.qty[p.id]!), unitCost: asMinor(parseCost(p.id)) }));
       const r = await createPurchase(store.id, draft.supplierId, lines);
       draft.reset();
       showAlert('Compra recibida', `${r.referenceNo} · ${r.itemCount} artículo${r.itemCount === 1 ? '' : 's'} · ${money(r.total)}. Inventario actualizado.`);
