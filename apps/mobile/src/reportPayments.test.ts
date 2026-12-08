@@ -4,7 +4,7 @@ import { asMinor } from '@surtivox/pos-core';
 import { checkoutSaleOn, recordCustomerPaymentOn } from './checkoutOps.ts';
 import { processReturnOn } from './returnOps.ts';
 import { paymentsReceivedOn, reportSummaryOn } from './reportOps.ts';
-import { ARROZ, NOW, adapter, makeIds, memoryDb, one } from './moneyKit.test.ts';
+import { ARROZ, NOW, adapter, line, makeIds, memoryDb, one, u } from './moneyKit.test.ts';
 
 const HOUR = 3_600_000;
 
@@ -12,8 +12,8 @@ async function scenario() {
   const db = memoryDb();
   const a = adapter(db);
   const ids = makeIds();
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 2 }], { paymentMethod: 'cash', received: asMinor(4000) }, NOW - 2 * HOUR);
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 3 }], { paymentMethod: 'credit', received: asMinor(0), customerId: 'c1' }, NOW - HOUR);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 2)], { paymentMethod: 'cash', received: asMinor(4000) }, NOW - 2 * HOUR);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 3)], { paymentMethod: 'credit', received: asMinor(0), customerId: 'c1' }, NOW - HOUR);
   await recordCustomerPaymentOn(a, ids, 's1', 'c1', asMinor(2000), undefined, NOW);
   await recordCustomerPaymentOn(a, ids, 's1', 'c1', asMinor(1500), undefined, NOW + 1);
   return { db, a, ids };
@@ -44,7 +44,7 @@ test('las ventas fiadas y las devoluciones a la cuenta no cuentan como abonos', 
   const { db, a, ids } = await scenario();
   const saleId = one<{ id: string }>(db, "SELECT id FROM sales WHERE invoice_no='INV-0002'").id;
   const itemId = one<{ id: string }>(db, 'SELECT id FROM sale_items WHERE sale_id=?', saleId).id;
-  await processReturnOn(a, ids, 's1', saleId, [{ saleItemId: itemId, quantity: 1 }], 'account', undefined, NOW + 5);
+  await processReturnOn(a, ids, 's1', saleId, [{ saleItemId: itemId, quantity: u(1) }], 'account', undefined, NOW + 5);
   assert.deepEqual({ ...(await paymentsReceivedOn(a, 's1', 0)) }, { total: 3500, count: 2 });
 });
 

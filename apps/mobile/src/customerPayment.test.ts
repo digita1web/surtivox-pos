@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asMinor } from '@surtivox/pos-core';
 import { checkoutSaleOn, recordCustomerPaymentOn } from './checkoutOps.ts';
-import { ARROZ, NOW, adapter, balanceOf, countOf, makeIds, memoryDb, one } from './moneyKit.test.ts';
+import { ARROZ, NOW, adapter, balanceOf, countOf, line, makeIds, memoryDb, one } from './moneyKit.test.ts';
 
 async function creditSaleOf6000() {
   const db = memoryDb();
   const a = adapter(db);
   const ids = makeIds();
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 3 }], { paymentMethod: 'credit', received: asMinor(0), customerId: 'c1' }, NOW);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 3)], { paymentMethod: 'credit', received: asMinor(0), customerId: 'c1' }, NOW);
   return { db, a, ids };
 }
 

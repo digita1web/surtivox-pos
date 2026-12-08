@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { showAlert } from '../../src/pos/alert';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { asMinor, type Minor } from '@surtivox/pos-core';
+import { asMinor, qtyFromUnits, type Minor } from '@surtivox/pos-core';
 import { allowedRefundMethods, computeReturnRefunds } from '../../src/effectiveLines';
 import { getSale, processReturn, type SaleDetail, type RefundMethod } from '../../src/repos';
 import { useSession, useRole } from '../../src/session';
@@ -55,7 +55,7 @@ export default function SaleDetailScreen() {
     if (!detail || !anySelected || busy || !activeMethod) return;
     setBusy(true);
     try {
-      const list = Object.entries(picks).filter(([, q]) => q > 0).map(([saleItemId, quantity]) => ({ saleItemId, quantity }));
+      const list = Object.entries(picks).filter(([, q]) => q > 0).map(([saleItemId, quantity]) => ({ saleItemId, quantity: qtyFromUnits(quantity) }));
       const r = await processReturn(store.id, detail.header.id, list, activeMethod);
       const methodLabel = methods.find((m) => m.key === activeMethod)?.label ?? activeMethod;
       showAlert('Devolución procesada', `Se devolvieron ${money(r.grandTotal)} por ${activeMethod === 'account' ? 'la cuenta del cliente' : methodLabel}.`);

@@ -5,7 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen, scrollProps } from '../src/pos/Screen';
 import { Chip, ChipRow } from '../src/pos/kit';
 import { Ionicons } from '@expo/vector-icons';
-import { asMinor } from '@surtivox/pos-core';
+import { asMinor, asQty } from '@surtivox/pos-core';
 import {
   reportSummary, paymentBreakdown, paymentsReceived, bestSellers, lowStockProducts, outstandingCredit,
   type ReportSummary, type PaymentsReceived, type PaymentSlice, type BestSeller, type LowStockItem, type OutstandingTotal,
@@ -42,7 +42,7 @@ export default function Reports() {
   const store = useSession((s) => s.store)!;
   const money = useMoney();
   const [range, setRange] = useState<Range>('today');
-  const [summary, setSummary] = useState<ReportSummary>({ totalSales: 0, transactions: 0, itemsSold: 0, grossProfit: 0, discountTotal: 0, refundTotal: 0 });
+  const [summary, setSummary] = useState<ReportSummary>({ totalSales: 0, transactions: 0, itemsSold: asQty(0), grossProfit: 0, discountTotal: 0, refundTotal: 0 });
   const [payments, setPayments] = useState<PaymentSlice[]>([]);
   const [received, setReceived] = useState<PaymentsReceived>({ total: 0, count: 0 });
   const [sellers, setSellers] = useState<BestSeller[]>([]);

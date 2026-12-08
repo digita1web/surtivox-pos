@@ -1,11 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS } from '@surtivox/database';
 import type { SaleOpsDatabase, SaleOpsIds } from './saleOps.ts';
-import type { CheckoutProduct } from './checkoutOps.ts';
+import { asQty, qtyFromUnits, type Qty } from '@surtivox/pos-core';
+import type { CheckoutLine, CheckoutProduct } from './checkoutOps.ts';
 
 type Param = string | number | null;
 
 export const NOW = Date.UTC(2026, 10, 7, 15, 0, 0);
+
+export const u = (units: number): Qty => qtyFromUnits(units);
+export const milli = (n: number): Qty => asQty(n);
+export const line = (product: CheckoutProduct, units: number): CheckoutLine => ({ product, quantity: qtyFromUnits(units) });
 
 export const ARROZ: CheckoutProduct = { id: 'p1', name: 'Arroz', selling_price: 2000, cost_price: 1000, tax_bps: 0, track_inventory: 1 };
 export const BORRADOR: CheckoutProduct = { id: 'p2', name: 'Borrador', selling_price: 500, cost_price: 0, tax_bps: 0, track_inventory: 0 };
@@ -21,8 +26,8 @@ export function memoryDb(): DatabaseSync {
     .run('c1', 's1', 'Cliente', NOW, NOW, 'd1');
   const product = db.prepare('INSERT INTO products (id,store_id,name,cost_price,selling_price,track_inventory,created_at,updated_at,device_id) VALUES (?,?,?,?,?,?,?,?,?)');
   for (const p of [ARROZ, BORRADOR, ACEITE]) product.run(p.id, 's1', p.name, p.cost_price, p.selling_price, p.track_inventory ?? 1, NOW, NOW, 'd1');
-  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,created_at,device_id) VALUES ('open1','s1','p1','opening_stock',100,'opening',?,'d1')").run(NOW);
-  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,created_at,device_id) VALUES ('open3','s1','p3','opening_stock',50,'opening',?,'d1')").run(NOW);
+  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,created_at,device_id) VALUES ('open1','s1','p1','opening_stock',100000,'opening',?,'d1')").run(NOW);
+  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,created_at,device_id) VALUES ('open3','s1','p3','opening_stock',50000,'opening',?,'d1')").run(NOW);
   return db;
 }
 
@@ -60,8 +65,10 @@ export function all<T>(db: DatabaseSync, sql: string, ...params: Param[]): T[] {
   return db.prepare(sql).all(...params) as T[];
 }
 
-export const stockOf = (db: DatabaseSync, productId: string): number =>
+export const stockMilliOf = (db: DatabaseSync, productId: string): number =>
   Number(one<{ n: number }>(db, 'SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id=?', productId).n);
+
+export const stockOf = (db: DatabaseSync, productId: string): number => stockMilliOf(db, productId) / 1000;
 
 export const balanceOf = (db: DatabaseSync, customerId = 'c1'): number =>
   Number(one<{ n: number }>(db, 'SELECT COALESCE(SUM(amount),0) AS n FROM customer_ledger WHERE customer_id=?', customerId).n);

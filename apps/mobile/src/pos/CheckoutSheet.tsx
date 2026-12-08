@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { computeCart, suggestCashAmounts, cashSuggestionSteps, asMinor, asBps, type Minor } from '@surtivox/pos-core';
+import { computeCart, suggestCashAmounts, cashSuggestionSteps, asMinor, asBps, qtyFromUnits, type Minor } from '@surtivox/pos-core';
 import { useCart } from '../cart';
 import { useSession, currencyOf } from '../session';
 import { useCheckoutUI } from '../checkoutUI';
@@ -90,7 +90,7 @@ export function CheckoutSheet() {
     submitting.current = true;
     setBusy(true);
     try {
-      const receipt = await checkoutSale(store.id, lines, {
+      const receipt = await checkoutSale(store.id, lines.map((it) => ({ product: it.product, quantity: qtyFromUnits(it.quantity) })), {
         paymentMethod, received: receivedMinor, discountBps, customerId: customer?.id ?? null, staffId: staff?.id ?? null,
       });
       cart.clear();
