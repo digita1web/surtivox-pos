@@ -21,3 +21,5 @@ La guía general sigue en [../continuidad.md](../continuidad.md): reglas de oro,
 | Fecha | Resumen |
 |---|---|
 | [2026-11-26](2026-11-26.md) | 1.1.8 publicada y nube blindada; la OTA de producción con el mensaje del límite falló dos veces y sigue abierta. |
+| [2026-12-07](2026-12-07.md) | La OTA de producción salió y el rojo del CI tenía causa: el hash de los paquetes SQLite cambia con la versión de Node. Quedó lista la 1.1.9. |
+| [2026-12-08](2026-12-08.md) | Cantidades fraccionarias (pasos 1 a 3) y recibos ESC/POS en una rama aparte, sin fusionar. Falta el tag v1.1.9 y relanzar la landing. |

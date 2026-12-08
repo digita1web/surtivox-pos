@@ -1,6 +1,6 @@
 # Pruebas de hardware
 
-Estado al 8 de diciembre de 2026. Es una guía para el propietario: qué equipos probar, cómo y qué cuenta como éxito. Nada de lo marcado "sin probar" se ha ejecutado.
+Esta es una guía para probar los equipos que se conectan a la caja: lectores de códigos, impresoras de recibos, cajón y balanza. Está escrita para que la pueda seguir cualquiera, sin saber de programación. La fecha de referencia es el 8 de diciembre de 2026, y todo lo marcado "sin probar" es justamente eso: todavía nadie lo ha probado.
 
 ## La verdad primero
 

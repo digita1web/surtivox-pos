@@ -1,6 +1,13 @@
 # Diseño: cantidades fraccionarias
 
-Estado: decisiones cerradas. Pasos 1, 2 y 3 hechos (`e3ac1bc`, `d804772` y `3044e76`, `ef09982`, `5237b58`); los pasos 4 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
+## En pocas palabras
+
+Hasta ahora Surtivox solo sabía vender cosas enteras: 1 arroz, 2 aceites. Pero en una ferretería se vende 1,5 metros de cable o 2,25 kilos de clavos, y en cualquier tienda hay cosas que se pesan. Este documento cuenta cómo le enseñamos a la app a manejar fracciones sin que el inventario deje de cuadrar, qué decidimos y por qué, y qué falta para que llegue a las tiendas.
+
+La idea central cabe en una línea: **cada cantidad se guarda como un número entero de milésimas**. 1,5 metros es 1500. Así las sumas son exactas, igual que ya lo son con el dinero.
+
+
+Estado: las decisiones están cerradas y ya están hechos los pasos 1, 2 y 3 (núcleo, migración y operaciones). Faltan los pasos 4 a 7. Fecha: 8 de diciembre de 2026.
 
 ## Para qué
 
