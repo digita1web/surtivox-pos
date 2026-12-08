@@ -33,7 +33,7 @@ test('se vende 1,5 metros de un producto en metros: total, renglón, pago y stoc
 
 test('un producto por unidad rechaza fracciones y no escribe nada', async () => {
   const db = withCable();
-  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: ARROZ, quantity: milli(1500) }], cash(5000), NOW), /Arroz solo se vende en unidades enteras/);
+  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: ARROZ, quantity: milli(1500) }], cash(5000), NOW), /Arroz solo admite unidades enteras/);
   assert.equal(countOf(db, 'sales'), 0);
   assert.equal(countOf(db, 'sale_items'), 0);
   assert.equal(stockMilliOf(db, 'p1'), 100000);
@@ -42,20 +42,20 @@ test('un producto por unidad rechaza fracciones y no escribe nada', async () => 
 test('una cantidad fraccionaria en un producto de texto libre desconocido tampoco se acepta', async () => {
   const db = withCable();
   db.exec("UPDATE products SET unit='bolsa' WHERE id='p4'");
-  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [metros(500)], cash(5000), NOW), /solo se vende en unidades enteras/);
+  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [metros(500)], cash(5000), NOW), /solo admite unidades enteras/);
 });
 
 test('la bandera sale de la tabla units y no de lo que mande la pantalla', async () => {
   const db = withCable();
   const forjado = { ...CABLE, allowFraction: true } as CheckoutProduct;
   db.exec("UPDATE products SET unit='unit' WHERE id='p4'");
-  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: forjado, quantity: milli(500) }], cash(5000), NOW), /solo se vende en unidades enteras/);
+  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: forjado, quantity: milli(500) }], cash(5000), NOW), /solo admite unidades enteras/);
 });
 
 test('una venta rápida (sin producto) solo admite unidades enteras', async () => {
   const db = withCable();
   const quick: CheckoutProduct = { id: 'quick-1', name: 'Varios', selling_price: 700, cost_price: 0, tax_bps: 0, isQuick: true };
-  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: quick, quantity: milli(500) }], cash(5000), NOW), /solo se vende en unidades enteras/);
+  await assert.rejects(checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: quick, quantity: milli(500) }], cash(5000), NOW), /solo admite unidades enteras/);
   await checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: quick, quantity: u(2) }], cash(5000), NOW);
   assert.equal(countOf(db, 'sales'), 1);
 });

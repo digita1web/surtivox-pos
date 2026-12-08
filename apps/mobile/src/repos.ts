@@ -5,6 +5,7 @@
 import {
   suggestReorder,
   type Minor,
+  type Qty,
   type SalesPoint,
 } from '@surtivox/pos-core';
 import { getDb } from './db';
@@ -1209,7 +1210,7 @@ export async function openStockCount(storeId: string, staffId: string | null): P
   return openCountOn(getDb(), { newId, deviceId: DEVICE_ID }, storeId, staffId);
 }
 
-export async function recordStockCount(countId: string, productId: string, counted: number): Promise<CountResult> {
+export async function recordStockCount(countId: string, productId: string, counted: Qty): Promise<CountResult> {
   return recordCountOn(getDb(), { newId, deviceId: DEVICE_ID }, countId, productId, counted);
 }
 
@@ -1225,7 +1226,7 @@ export async function lastStockCountAt(storeId: string): Promise<number | null> 
   return lastCountAtOn(getDb(), storeId);
 }
 
-export async function expectedStock(productId: string): Promise<number> {
+export async function expectedStock(productId: string): Promise<Qty> {
   return expectedStockOn(getDb(), productId);
 }
 

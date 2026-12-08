@@ -9,7 +9,7 @@ test('una unidad entera acepta cantidades enteras', () => {
 });
 
 test('una unidad entera rechaza fracciones con un mensaje claro', () => {
-  assert.throws(() => assertQtyAllowed(asQty(1500), false, 'Arroz'), /Arroz solo se vende en unidades enteras/);
+  assert.throws(() => assertQtyAllowed(asQty(1500), false, 'Arroz'), /Arroz solo admite unidades enteras/);
   assert.throws(() => assertQtyAllowed(asQty(1), false, 'Arroz'), /Arroz/);
 });
 

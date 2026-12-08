@@ -3,7 +3,7 @@ import type { SaleOpsDatabase } from './saleOps.ts';
 
 export function assertQtyAllowed(qty: Qty, allowFraction: boolean, name: string): void {
   if (!Number.isSafeInteger(qty) || qty < 0) throw new Error(`La cantidad de ${name} no es válida`);
-  if (!allowFraction && !isWholeQty(qty)) throw new Error(`${name} solo se vende en unidades enteras`);
+  if (!allowFraction && !isWholeQty(qty)) throw new Error(`${name} solo admite unidades enteras`);
 }
 
 export async function allowsFractionOn(db: Pick<SaleOpsDatabase, 'getFirstAsync'>, productId: string): Promise<boolean> {

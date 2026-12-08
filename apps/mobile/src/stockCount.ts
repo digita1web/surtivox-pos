@@ -1,29 +1,35 @@
+import { asMinor, asQty, formatQty, isWholeQty, multiplyByQty, parseQty, type Qty } from '@surtivox/pos-core';
+
 export type CountKind = 'faltante' | 'sobrante' | 'sin_diferencia';
 
 export interface CountDiff {
-  delta: number;
+  delta: Qty;
   kind: CountKind;
-  units: number;
+  units: Qty;
   value: number;
 }
 
-export function countDiff(expected: number, counted: number, unitCost: number): CountDiff {
-  const delta = counted - expected;
-  const units = Math.abs(delta);
+export function countDiff(expected: Qty, counted: Qty, unitCost: number): CountDiff {
+  const delta = asQty(counted - expected);
+  const units = asQty(Math.abs(delta));
   const kind: CountKind = delta < 0 ? 'faltante' : delta > 0 ? 'sobrante' : 'sin_diferencia';
-  return { delta, kind, units, value: units * Math.max(0, unitCost) };
+  return { delta, kind, units, value: multiplyByQty(asMinor(Math.max(0, unitCost)), units) };
 }
 
-export function parseCounted(text: string): number | null {
-  const clean = text.trim();
-  if (!/^\d{1,7}$/.test(clean)) return null;
-  return Number(clean);
+const MAX_COUNTED = 10_000_000 * 1000;
+
+export function parseCountedQty(text: string, allowFraction: boolean): Qty | null {
+  const q = parseQty(text);
+  if (q === null || q >= MAX_COUNTED) return null;
+  if (!allowFraction && !isWholeQty(q)) return null;
+  return q;
 }
 
 export function diffLabel(diff: Pick<CountDiff, 'kind' | 'units'>): string {
   if (diff.kind === 'sin_diferencia') return 'Sin diferencia';
-  const noun = diff.units === 1 ? 'unidad' : 'unidades';
-  return diff.kind === 'faltante' ? `Faltante: ${diff.units} ${noun}` : `Sobrante: ${diff.units} ${noun}`;
+  const noun = diff.units === 1000 ? 'unidad' : 'unidades';
+  const amount = `${formatQty(diff.units)} ${noun}`;
+  return diff.kind === 'faltante' ? `Faltante: ${amount}` : `Sobrante: ${amount}`;
 }
 
 export interface CountableProduct {

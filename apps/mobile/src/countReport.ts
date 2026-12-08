@@ -1,3 +1,4 @@
+import { asMinor, asQty, formatQty, multiplyByQty } from '@surtivox/pos-core';
 import type { SaleOpsDatabase } from './saleOps.ts';
 
 export interface CountReportFilter {
@@ -69,7 +70,8 @@ export function buildCountReport(rows: readonly LineRow[]): CountReport {
     const key = `${r.count_id}\u0000${r.product_id}`;
     const net = nets.get(key) ?? { count: r.count_id, product: r.product_id, name: r.product_name_snapshot, units: 0, value: 0 };
     net.units += delta;
-    net.value += delta * Math.max(0, r.unit_cost);
+    const cost = asMinor(Math.max(0, r.unit_cost));
+    net.value += delta < 0 ? -multiplyByQty(cost, asQty(-delta)) : multiplyByQty(cost, asQty(delta));
     net.name = r.product_name_snapshot;
     nets.set(key, net);
     if (!counts.has(r.count_id)) {
@@ -140,7 +142,7 @@ export interface ReportTextOptions {
 export const NEUTRAL_NOTE =
   'Las diferencias pueden venir de ventas sin registrar, mermas, productos dañados o errores de conteo o de registro. Sirven para revisar el inventario.';
 
-const units = (n: number) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
+const units = (n: number) => `${formatQty(asQty(n))} ${n === 1000 ? 'unidad' : 'unidades'}`;
 
 export function countReportText(report: CountReport, opts: ReportTextOptions): string {
   const max = opts.maxLines ?? 25;
@@ -174,14 +176,14 @@ export function countReportHtml(report: CountReport, opts: ReportTextOptions & {
   const t = report.totals;
   const rows = (list: ProductDiff[], pick: (p: ProductDiff) => [number, number]) => list.map((p) => {
     const [u, v] = pick(p);
-    return `<tr><td>${esc(p.name)}</td><td class="n">${u}</td><td class="n">${esc(opts.money(v))}</td></tr>`;
+    return `<tr><td>${esc(p.name)}</td><td class="n">${formatQty(asQty(u))}</td><td class="n">${esc(opts.money(v))}</td></tr>`;
   }).join('');
   const table = (title: string, list: ProductDiff[], pick: (p: ProductDiff) => [number, number]) => list.length === 0 ? '' :
     `<h2>${title}</h2><table><thead><tr><th>Producto</th><th class="n">Unidades</th><th class="n">Valor a costo</th></tr></thead><tbody>${rows(list, pick)}</tbody></table>`;
   const short = report.products.filter((p) => p.shortUnits > 0);
   const over = report.products.filter((p) => p.overUnits > 0).sort((a, b) => b.overValue - a.overValue);
   const counts = report.counts.map((c) => `<tr><td>${esc(opts.dateOf(c.startedAt))}</td><td>${esc(c.staffName ?? 'Sin empleado')}</td><td class="n">${c.products}</td>` +
-    `<td class="n">${c.shortUnits} · ${esc(opts.money(c.shortValue))}</td><td class="n">${c.overUnits} · ${esc(opts.money(c.overValue))}</td></tr>`).join('');
+    `<td class="n">${formatQty(asQty(c.shortUnits))} · ${esc(opts.money(c.shortValue))}</td><td class="n">${formatQty(asQty(c.overUnits))} · ${esc(opts.money(c.overValue))}</td></tr>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"/><style>
 body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#102A24;margin:28px;font-size:12px}
 h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:20px 0 6px}
