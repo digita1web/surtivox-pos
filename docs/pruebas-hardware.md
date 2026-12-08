@@ -21,6 +21,54 @@ Estado al 8 de diciembre de 2026. Es una guía para el propietario: qué equipos
 | Balanza conectada por serie o USB | **No soportado** |
 | Datáfono | **No soportado** |
 
+## Estándares que usan los proyectos de código abierto más grandes
+
+Información de la documentación pública de Odoo (el POS de código abierto con lista oficial de hardware probado) y de GitHub, consultada el 8 de diciembre de 2026. No se probó ningún equipo.
+
+### Impresoras de recibos
+
+- **ESC/POS** (de Epson) es el lenguaje de comandos que casi todas las térmicas entienden. Otros: **StarLine y StarPRNT** (Star) y **ZPL** para etiquetas Zebra.
+- Odoo recomienda como "integrada" la **Epson TM-m30 (i, ii, iii) conectada por Wi-Fi o Ethernet**, con el protocolo ePOS de Epson y sin caja intermedia. Otras Epson de red con ePOS "deberían ser compatibles", sin confirmar.
+- Las impresoras **USB o de red que hablan solo ESC/POS** funcionan en Odoo, pero **con una caja IoT** de por medio.
+- **Odoo declara las impresoras Bluetooth como no compatibles.** Es una advertencia importante: el proyecto más grande no apuesta por Bluetooth para imprimir.
+- Con acceso por red local, Odoo exige que la impresora tenga **IP fija**, funcione en modo HTTP y tenga desactivados Secure Printing y SSL/TLS.
+
+### Lectores de código de barras
+
+- El estándar es el **modo teclado (HID)**: el lector escribe el código como si fuera un teclado y termina con **Enter** (retorno de carro). Odoo lo exige: sin Enter al final, no hay lectura.
+- Se activa con códigos de barras del manual del lector, por ejemplo "CR suffix ON" o "Apply Enter for suffix".
+- **La distribución del teclado del lector debe coincidir con la del sistema**, o salen caracteres equivocados. Es la causa más común de códigos con letras raras.
+- Por marca: en Honeywell se cambia el método de envío ("Wedge Method") a teclado; en Cipherlab, la salida por teclado a "KeyEvent"; en Zebra se activa la salida de teclas. Odoo recomienda la línea **Honeywell Eclipse**.
+- Los lectores Bluetooth en modo teclado se tratan igual que los USB.
+
+### Cajón monedero
+
+- Se conecta con cable **RJ11 o RJ25 a la impresora**, no al teléfono. La impresora lo abre con un pulso cuando se valida la venta. Por eso el cajón depende de que la impresora hable ESC/POS.
+
+### Balanzas
+
+- Odoo necesita la caja IoT y trae soporte nativo para la familia **Mettler Toledo Ariva**. El peso se lee en tiempo real.
+
+### Librerías de impresión más reconocidas
+
+| Librería | Estrellas (aprox.) | Licencia | Qué es |
+|---|---|---|---|
+| `mike42/escpos-php` | 2.800 | MIT | ESC/POS en PHP |
+| `python-escpos` | 1.200 | MIT | ESC/POS en Python |
+| `ESCPOS-ThermalPrinter-Android` | 1.470 | Sin verificar | Impresión directa en Android nativo |
+| `ReceiptPrinterEncoder` | 336 | MIT | Genera los comandos ESC/POS, StarLine y StarPRNT en JavaScript, sin conectar con nada |
+| `tr3v3r/react-native-esc-pos-printer` | 282 | Sin verificar | React Native sobre el SDK oficial de Epson; Bluetooth de bajo consumo, red, USB y Wi-Fi |
+| `januslo/react-native-bluetooth-escpos-printer` | 396 | Sin verificar | Solo Bluetooth. **Tiene unos nueve años sin actualizarse** |
+| Otras librerías de React Native | menos de 15 | Sin verificar | Poco respaldo |
+
+## Qué implica para Surtivox (propuesta)
+
+1. **Separar el codificador del transporte.** El codificador arma los bytes ESC/POS y se puede probar en el computador, sin impresora; el transporte (red, USB, Bluetooth) los envía. Así lo que importa se prueba con rigor aunque no tengas el equipo a mano.
+2. **Empezar por la impresión en red (Wi-Fi o Ethernet)** y por los lectores en modo teclado. Es lo que el proyecto más grande trata como ruta oficial. Bluetooth queda para después: la librería más estrellada es antigua y Odoo no lo soporta.
+3. **Lista de compra para empezar a probar**, derivada de lo que Odoo ha verificado: una Epson TM-m30 III por red, una Epson de la familia TM-T20 o TM-T88 por ESC/POS, un lector Honeywell Eclipse y, si vas a vender por peso, una balanza Mettler Toledo Ariva. **La disponibilidad y el precio en Colombia no están verificados.**
+4. **Cualquier librería de impresión es una dependencia nativa.** Por `AGENTS.md` necesita tu aprobación, exige un APK nuevo y cambia la huella nativa, así que no puede llegar por OTA.
+5. **El soporte de cajón y de balanzas se decide después** de que la impresión ESC/POS funcione, porque dependen de ella.
+
 ## Reglas para todas las pruebas
 
 1. Usa un teléfono o tablet con la versión de la aplicación que se va a entregar, y datos de prueba, nunca los reales.
@@ -41,14 +89,14 @@ Estado al 8 de diciembre de 2026. Es una guía para el propietario: qué equipos
 
 ## Lector USB u OTG y lector Bluetooth en modo teclado (sin probar)
 
-Antes de comprarlo, confirma que el lector tenga modo "teclado" (HID o "USB keyboard"). Muchos traen un código de configuración en el manual para activarlo.
+Antes de comprarlo, confirma que el lector tenga modo "teclado" (HID o "USB keyboard"). Se activa escaneando códigos del manual. Configúralo así, como pide Odoo: **sufijo Enter activado** (busca "CR suffix ON" o "Apply Enter for suffix") y **la misma distribución de teclado que el teléfono** (español de Latinoamérica o el que tengas puesto).
 
 | # | Prueba | Cómo | Pasa si |
 |---|---|---|---|
 | L1 | Conexión | Conecta el lector al celular (con adaptador OTG si es USB) | El celular no pide ninguna aplicación; al escanear, aparecen dígitos en un campo de texto |
 | L2 | Códigos completos | Abre un campo de texto y escanea 20 productos | Los 20 aparecen **completos**, sin dígitos perdidos ni repetidos |
 | L3 | Final de línea | Escanea uno y mira si el cursor baja o se envía | Agrega el producto o ejecuta la búsqueda solo; si no, anota que el lector no manda Enter |
-| L4 | Letras y símbolos | Escanea un Code 128 con letras y guiones | Los caracteres salen iguales; anota si cambian por el teclado del idioma |
+| L4 | Letras y símbolos | Escanea un Code 128 con letras y guiones | Los caracteres salen iguales. Si salen letras raras, es la distribución del teclado del lector: cámbiala y repite |
 | L5 | Teclado en pantalla | Mira si el teclado de Android se oculta al conectar el lector | Anota el comportamiento; si el teclado tapa la pantalla, es una molestia |
 | L6 | Velocidad | Escanea 10 productos seguidos, uno tras otro | Todos entran; anota si alguno se pierde |
 | L7 | Foco | Escanea sin tocar antes ningún campo | Anota si el código se pierde cuando no hay un campo seleccionado |
