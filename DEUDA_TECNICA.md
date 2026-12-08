@@ -396,3 +396,4 @@ Abierto, descubierto o confirmado en esta auditoría:
 - OTA: publicar una actualización al canal y comprobar que llega al APK de CI (hoy no puede llegar a los APK anteriores a `afbb426`).
 - Tarjeta "Activado, pero aún no se ha sincronizado" con la nube activa (no se probó para no escribir en el Worker).
 - **Cantidades fraccionarias, paso 1** (`e3ac1bc`, 2026-12-08 16:51). El núcleo ya tiene `Qty` (milésimas) y `computeLine` acepta `qty`. Verificado con pruebas y dos mutaciones. Pendiente: migración `0014`, operaciones de venta, interfaz, respaldos y sincronización (`docs/cantidades-fraccionarias.md`). Nada de esto toca aún los datos de las tiendas.
+- **Cantidades fraccionarias, paso 2** (`d804772`, 2026-12-08 17:00). Migración `0014` (cantidades en milésimas y tabla `units`), verificada con 12 pruebas y 4 mutaciones. **No publicar sin los pasos 3 a 5, y la sincronización (paso 6) está pendiente**: las filas ya subidas a la nube quedarían con la escala vieja.

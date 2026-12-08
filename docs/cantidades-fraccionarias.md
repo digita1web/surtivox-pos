@@ -1,6 +1,6 @@
 # Diseño: cantidades fraccionarias
 
-Estado: decisiones cerradas. Paso 1 hecho (`e3ac1bc`); los pasos 2 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
+Estado: decisiones cerradas. Pasos 1 (`e3ac1bc`) y 2 (`d804772`) hechos; los pasos 3 a 7 están pendientes. Fecha: 8 de diciembre de 2026.
 
 ## Para qué
 
@@ -52,6 +52,16 @@ Paso 1 hecho: `computeLine` acepta `qty` (milésimas) además de `quantity` (uni
 5. Respaldo y restauración, incluida la de respaldos antiguos.
 6. Sincronización y Worker: versión de esquema 3.
 7. Un solo cambio que toque la base de datos, publicado primero por `preview`.
+
+## Estado del paso 2 y advertencias
+
+La migración `0014_fractional_quantities` ya existe en la rama. Multiplica por 1000 las siete columnas de cantidad y crea la tabla `units` (once unidades; metro, centímetro, kilogramo, gramo, litro y galón admiten fracciones).
+
+- **No debe llegar a `main` ni publicarse sola.** El código de la aplicación todavía lee las cantidades como unidades: con esta migración, el stock de todas las tiendas se vería multiplicado por mil. Solo se publica junto con los pasos 3 a 5.
+- **La sincronización con la nube lo rompería** si se deja para después. Las tablas de líneas son de solo añadir (`append`): las filas ya subidas a la nube conservan la escala vieja y no se vuelven a subir, así que otro teléfono que las descargue vería cantidades mil veces menores. El paso 6 tiene que resolverlo: subir `SYNC_SCHEMA_VERSION` a 3, que el Worker convierta lo guardado o que los teléfonos vuelvan a subirlo todo, y que un teléfono con versión vieja no mezcle escalas.
+- La columna del código estándar de la unidad (el de la facturación electrónica) no se incluyó: no está verificada. Se añade en otra migración cuando se confirme.
+- El `units` no se sincroniza: es un catálogo fijo cargado por la migración.
+- Rendimiento medido: 300.000 movimientos y 20.000 productos se migran en 0,2 s en un portátil. En un teléfono será más lento, pero una tienda real tiene muchísimos menos.
 
 ## Riesgos
 
