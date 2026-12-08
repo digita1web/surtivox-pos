@@ -12,3 +12,12 @@ La app puede consultar nombres, marcas e imágenes de productos en Open Food Fac
 - Licencia: https://opendatacommons.org/licenses/odbl/1-0/
 
 Las imágenes y marcas de productos pertenecen a sus respectivos titulares. Surtivox POS no modifica los precios, el inventario ni las ventas a partir de esos datos externos.
+
+## Impresión de recibos (ESC/POS)
+
+Los comandos de impresión de los recibos para impresoras térmicas los genera la librería `@point-of-sale/receipt-printer-encoder`, creada por Niels Leenheer y publicada bajo la licencia MIT. Usa a su vez `@point-of-sale/codepage-encoder`, `canvas-dither` y `canvas-flatten` (del mismo autor, también MIT), y `@canvas/image-data` y `resize-image-data`, que declaran la licencia MIT en sus metadatos.
+
+- Proyecto: https://github.com/NielsLeenheer/ReceiptPrinterEncoder
+- Los avisos de copyright y el texto de la licencia están en LICENSES/THIRD_PARTY_MIT.txt.
+
+Surtivox POS no modifica estas librerías.

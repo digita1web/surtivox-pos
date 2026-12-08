@@ -167,3 +167,21 @@ test('los movimientos de stock de una venta fraccionaria quedan en milésimas', 
   const m = all<{ quantity_delta: number; type: string }>(db, "SELECT quantity_delta, type FROM stock_movements WHERE product_id='p4' ORDER BY quantity_delta DESC");
   assert.deepEqual(m.map((x) => ({ ...x })), [{ quantity_delta: 100000, type: 'opening_stock' }, { quantity_delta: -1500, type: 'sale' }]);
 });
+
+
+test('el recibo trae el precio unitario real de cada renglón y no uno derivado', async () => {
+  const db = withCable();
+  const r = await checkoutSaleOn(adapter(db), makeIds(), 's1', [metros(1500), { product: ARROZ, quantity: u(3) }], cash(20000), NOW);
+  assert.deepEqual(r.lines.map((l) => ({ name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal })), [
+    { name: 'Cable', quantity: 1500, unitPrice: 2500, lineTotal: 3750 },
+    { name: 'Arroz', quantity: 3000, unitPrice: 2000, lineTotal: 6000 },
+  ]);
+});
+
+test('el precio unitario del recibo es el de la venta aunque el renglón se redondee', async () => {
+  const db = withCable();
+  db.prepare("INSERT INTO products (id,store_id,name,cost_price,selling_price,unit,track_inventory,created_at,updated_at,device_id) VALUES ('p5','s1','Tornillo',1,3,'kg',1,?,?,'d1')").run(NOW, NOW);
+  const tornillo: CheckoutProduct = { id: 'p5', name: 'Tornillo', selling_price: 3, cost_price: 1, tax_bps: 0, track_inventory: 1 };
+  const r = await checkoutSaleOn(adapter(db), makeIds(), 's1', [{ product: tornillo, quantity: milli(1500) }], cash(100), NOW);
+  assert.deepEqual({ unitPrice: r.lines[0]!.unitPrice, lineTotal: r.lines[0]!.lineTotal }, { unitPrice: 3, lineTotal: 5 });
+});

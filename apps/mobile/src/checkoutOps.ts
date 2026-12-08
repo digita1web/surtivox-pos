@@ -23,7 +23,7 @@ export interface CheckoutLine {
 export interface Receipt {
   invoiceNo: string;
   paymentMethod: PaymentMethod;
-  lines: { name: string; quantity: Qty; lineTotal: Minor }[];
+  lines: { name: string; quantity: Qty; unitPrice: Minor; lineTotal: Minor }[];
   subtotal: Minor;
   discountTotal: Minor;
   taxTotal: Minor;
@@ -133,7 +133,7 @@ async function performCheckout(
   return {
     invoiceNo,
     paymentMethod: opts.paymentMethod,
-    lines: lines.map((l, i) => ({ name: l.product.name, quantity: l.quantity, lineTotal: totals.lines[i]!.lineTotal })),
+    lines: lines.map((l, i) => ({ name: l.product.name, quantity: l.quantity, unitPrice: asMinor(l.product.selling_price), lineTotal: totals.lines[i]!.lineTotal })),
     subtotal: totals.subtotal,
     discountTotal: totals.discountTotal,
     taxTotal: totals.taxTotal,

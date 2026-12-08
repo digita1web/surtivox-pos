@@ -25,6 +25,17 @@ export default function Licenses() {
         El aviso original de la licencia MIT se conserva en el proyecto. Todo el código nuevo, las modificaciones y el diseño de Surtivox POS son propiedad exclusiva de Mateo Castro.
       </Text>
 
+      <Text style={title}>Impresión de recibos</Text>
+      <Text style={body}>
+        Los comandos para imprimir recibos en impresoras térmicas los genera la librería @point-of-sale/receipt-printer-encoder, de Niels Leenheer, publicada bajo la licencia MIT.
+        {'\n\n'}
+        Copyright (c) 2024 Niels Leenheer.
+        {'\n\n'}
+        Usa también codepage-encoder, canvas-dither y canvas-flatten, del mismo autor y con licencia MIT. El texto completo de la licencia se conserva en el proyecto.
+        {'\n'}
+        Proyecto: https://github.com/NielsLeenheer/ReceiptPrinterEncoder
+      </Text>
+
       <Text style={title}>Open Food Facts</Text>
       <Text style={body}>
         La app puede consultar nombres, marcas e imágenes de productos en Open Food Facts, un proyecto colaborativo. Su base de datos está disponible bajo la Open Database License (ODbL) 1.0, el contenido individual de la base bajo la Database Contents License (DbCL) y las fotos de productos bajo la licencia Creative Commons Attribution-ShareAlike (CC BY-SA).
