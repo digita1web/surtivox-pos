@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { asMinor, describeMargin, suggestPrices } from '@surtivox/pos-core';
+import { asMinor, describeMargin, suggestPrices, asQty } from '@surtivox/pos-core';
 import { APP_CURRENCY, parseCurrencyInput } from '../branding';
 import { useCart } from '../cart';
 import { newId } from '../id';
@@ -209,7 +209,7 @@ export function UnknownBarcodeSheet({ code, onClose, onAdded, onStartWizard }: U
           selling_price: sellingPrice,
           cost_price: costPrice ?? 0,
           tax_bps: 0,
-          stock: Number.MAX_SAFE_INTEGER,
+          stock: asQty(Number.MAX_SAFE_INTEGER),
           track_inventory: 0,
           isQuick: true,
         };

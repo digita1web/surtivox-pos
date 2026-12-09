@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { unitsPhrase } from '../../src/qtyText';
 import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { asMinor } from '@surtivox/pos-core';
+import { asMinor, asQty } from '@surtivox/pos-core';
 import {
   todayStats, recentlySold, listProducts, lowStockProducts, getLocalSetting, setLocalSetting, salesBackupCounts, hasRecovery,
   stockCountReminder, snoozeStockCountReminder, trackedProductCount,
@@ -51,7 +52,7 @@ export default function Home() {
   const role = useRole();
   const canProducts = can(role, 'products');
   const cloud = useCloudConnected();
-  const [stats, setStats] = useState<TodayStats>({ totalSales: 0, orders: 0, itemsSold: 0 });
+  const [stats, setStats] = useState<TodayStats>({ totalSales: 0, orders: 0, itemsSold: asQty(0) });
   const [strip, setStrip] = useState<Product[]>([]);
   const [alerts, setAlerts] = useState<LowStockItem[]>([]);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -259,7 +260,7 @@ export default function Home() {
           </Text>
           <View style={s.todayStats}>
             <View style={s.todayStat}><Ionicons name="receipt-outline" size={16} color={t.accentFg} /><Text style={[s.todayStatTxt, { color: t.accentFg }]}>{stats.orders} {stats.orders === 1 ? 'pedido' : 'pedidos'}</Text></View>
-            <View style={s.todayStat}><Ionicons name="cube-outline" size={16} color={t.accentFg} /><Text style={[s.todayStatTxt, { color: t.accentFg }]}>{stats.itemsSold} {stats.itemsSold === 1 ? 'artículo vendido' : 'artículos vendidos'}</Text></View>
+            <View style={s.todayStat}><Ionicons name="cube-outline" size={16} color={t.accentFg} /><Text style={[s.todayStatTxt, { color: t.accentFg }]}>{unitsPhrase(stats.itemsSold, 'artículo vendido', 'artículos vendidos')}</Text></View>
           </View>
         </Pressable>
 

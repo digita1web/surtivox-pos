@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { View, Text, TextInput, Pressable, Image, ActivityIndicator, Modal, Keyboard, StyleSheet } from 'react-native';
 import { showAlert } from '../src/pos/alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -403,7 +404,7 @@ export default function AddProduct() {
         <>
           <Text style={[st.label, { color: t.muted }]}>Unidades disponibles</Text>
           <View style={[st.input, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
-            <Text style={{ color: t.fg, fontSize: 16 }}>{currentStock ?? '…'} {UNIT_LABEL[unit] ?? unit}</Text>
+            <Text style={{ color: t.fg, fontSize: 16 }}>{currentStock === null ? '…' : showQty(currentStock)} {UNIT_LABEL[unit] ?? unit}</Text>
           </View>
           <Text style={{ color: t.faint, fontSize: 11, marginTop: 6 }}>Cambia las unidades desde Más → Compras / reabastecer para que quede registrado cada movimiento.</Text>
         </>

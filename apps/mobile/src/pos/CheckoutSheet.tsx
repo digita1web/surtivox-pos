@@ -69,7 +69,7 @@ export function CheckoutSheet() {
   const cashSteps = currency.code === 'COP' ? COP_CASH_STEPS : cashSuggestionSteps(totals.grandTotal, currency.decimals);
   const suggestions = suggestCashAmounts(totals.grandTotal, cashSteps).slice(0, 5);
   const blocked = lines.length === 0 || (isCredit && !customer) || busy;
-  const outOfStock = lines.filter((it) => it.quantity > it.product.stock);
+  const outOfStock = lines.filter((it) => qtyFromUnits(it.quantity) > it.product.stock);
 
   const reset = () => { setReceived(''); setDiscountOn(false); setDiscountPct(''); setMethod('cash'); setCustomer(null); };
   // Reset local entry state on cancel so a discount/cash amount never carries

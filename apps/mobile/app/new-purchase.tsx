@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { showAlert } from '../src/pos/alert';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -115,7 +116,7 @@ export default function NewPurchase() {
               <View style={[s.row, { backgroundColor: t.panel, borderColor: q > 0 ? t.accent : t.line }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.fg, fontWeight: '700' }} numberOfLines={1}>{item.name}</Text>
-                  <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>disponibles {item.stock}{q > 0 ? ` → ${item.stock + q}` : ''}</Text>
+                  <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>disponibles {showQty(item.stock)}{q > 0 ? ` → ${showQty(item.stock + q * 1000)}` : ''}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <View style={[s.costWrap, { borderColor: t.line, backgroundColor: t.bg }]}>

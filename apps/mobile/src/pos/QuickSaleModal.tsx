@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { asQty } from '@surtivox/pos-core';
 import { View, Text, TextInput, Pressable, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +49,7 @@ export function QuickSaleModal() {
         selling_price: selling,
         cost_price: 0,
         tax_bps: 0,
-        stock: Number.MAX_SAFE_INTEGER,
+        stock: asQty(Number.MAX_SAFE_INTEGER),
         isQuick: true,
       };
       cart.add(product);

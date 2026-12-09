@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { unitsPhrase } from '../src/qtyText';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -49,7 +50,7 @@ export default function Purchases() {
             <View style={{ flex: 1, marginLeft: space.md }}>
               <Text style={{ color: t.fg, fontWeight: '700' }}>{item.reference_no}</Text>
               <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
-                {when(item.purchased_at)} · {item.item_count} artículo{item.item_count === 1 ? '' : 's'}{item.supplier_name ? ` · ${item.supplier_name}` : ''}
+                {when(item.purchased_at)} · {unitsPhrase(item.item_count, 'artículo', 'artículos')}{item.supplier_name ? ` · ${item.supplier_name}` : ''}
               </Text>
             </View>
             <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>{money(asMinor(item.total))}</Text>

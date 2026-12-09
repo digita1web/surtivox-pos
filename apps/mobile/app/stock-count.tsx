@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -72,7 +73,7 @@ export default function StockCount() {
       const r = await recordStockCount(countId, selected.id, counted);
       setLines(await stockCountLines(countId));
       const changed = r.expected !== expected
-        ? ` El sistema pasó de ${expected} a ${r.expected} mientras contabas, y se usó ${r.expected}.`
+        ? ` El sistema pasó de ${showQty(expected)} a ${showQty(r.expected)} mientras contabas, y se usó ${showQty(r.expected)}.`
         : '';
       const value = r.units > 0 ? ` · ${money(asMinor(r.value))} a costo` : '';
       showAlert('Conteo guardado', `${r.name}: ${diffLabel(r)}${value}.${changed}`);
@@ -121,7 +122,7 @@ export default function StockCount() {
           <View style={s.compare}>
             <View style={s.box}>
               <Text style={[s.boxLabel, { color: t.muted }]}>Esperado</Text>
-              <Text style={[s.boxValue, { color: t.fg }]}>{expected}</Text>
+              <Text style={[s.boxValue, { color: t.fg }]}>{showQty(expected)}</Text>
               <Text style={{ color: t.muted, fontSize: 12 }}>según el sistema</Text>
             </View>
             <View style={s.box}>
@@ -188,7 +189,7 @@ export default function StockCount() {
                   <View style={[s.row, { backgroundColor: t.panel, borderColor: t.line }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: t.fg, fontWeight: '700' }} numberOfLines={1}>{item.product_name_snapshot}</Text>
-                      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>Esperado {item.expected_qty} · contado {item.counted_qty}</Text>
+                      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>Esperado {showQty(item.expected_qty)} · contado {showQty(item.counted_qty)}</Text>
                     </View>
                     <Text style={{ color: d.kind === 'faltante' ? t.warnText : t.muted, fontWeight: '700' }}>{diffLabel(d)}</Text>
                   </View>
