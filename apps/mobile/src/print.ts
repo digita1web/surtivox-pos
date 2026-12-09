@@ -1,7 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
-import { format, type Minor } from '@surtivox/pos-core';
+import { format, type Minor, type Qty } from '@surtivox/pos-core';
+import { receiptLineParts } from './receiptLine';
 import { type Store } from './session';
 import { profileOf } from './repos';
 import { applyBusinessProfile, getBusinessProfile } from './businessProfile';
@@ -11,7 +12,7 @@ import { safeAccent, onAccent, contactLines, shopInitials, localizedReceiptFoote
 export interface PrintableReceipt {
   invoiceNo: string;
   soldAt: number;
-  lines: { name: string; quantity: number; lineTotal: Minor }[];
+  lines: { name: string; quantity: Qty; unitPrice: Minor; lineTotal: Minor }[];
   subtotal: Minor;
   discountTotal?: Minor;
   taxTotal: Minor;
@@ -91,7 +92,7 @@ export function invoiceHtml(store: Store, r: PrintableReceipt, logoDataUri: stri
 
   if (thermal) {
     const w = p.receiptPaper === 'thermal58' ? '58mm' : '80mm';
-    const rows = r.lines.map((l) => `<tr><td class="it">${esc(l.name)}<div class="sub">${l.quantity} × ${esc(m(l.quantity ? (Math.round(l.lineTotal / l.quantity) as Minor) : l.lineTotal))}</div></td><td class="tr">${esc(m(l.lineTotal))}</td></tr>`).join('');
+    const rows = r.lines.map((l) => `<tr><td class="it">${esc(l.name)}<div class="sub">${esc(receiptLineParts(l, m).qty)} × ${esc(receiptLineParts(l, m).unit)}</div></td><td class="tr">${esc(m(l.lineTotal))}</td></tr>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width"/>
 <style>
   @page { size: ${w} auto; margin: 2mm; }
@@ -134,12 +135,12 @@ export function invoiceHtml(store: Store, r: PrintableReceipt, logoDataUri: stri
   }
 
   const rows = r.lines.map((l, i) => {
-    const unit = l.quantity ? (Math.round(l.lineTotal / l.quantity) as Minor) : l.lineTotal;
+    const parts = receiptLineParts(l, m);
     return `<tr>
         <td class="c">${i + 1}</td>
         <td>${esc(l.name)}</td>
-        <td class="c">${l.quantity}</td>
-        <td class="r">${esc(m(unit))}</td>
+        <td class="c">${esc(parts.qty)}</td>
+        <td class="r">${esc(parts.unit)}</td>
         <td class="r">${esc(m(l.lineTotal))}</td>
       </tr>`;
   }).join('');

@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
+import { showQty } from '../../src/qtyText';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { showAlert } from '../../src/pos/alert';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { asMinor, type Minor } from '@surtivox/pos-core';
+import { asMinor, qtyFromUnits, type Minor, asQty } from '@surtivox/pos-core';
 import { allowedRefundMethods, computeReturnRefunds } from '../../src/effectiveLines';
 import { getSale, processReturn, type SaleDetail, type RefundMethod } from '../../src/repos';
 import { useSession, useRole } from '../../src/session';
@@ -39,7 +40,7 @@ export default function SaleDetailScreen() {
 
   const refundPreview = useMemo(() => {
     if (!detail) return 0;
-    const picked = Object.entries(picks).map(([saleItemId, quantity]) => ({ saleItemId, quantity }));
+    const picked = Object.entries(picks).map(([saleItemId, quantity]) => ({ saleItemId, quantity: qtyFromUnits(quantity) }));
     return computeReturnRefunds(detail.header.grand_total, detail.items, picked).reduce((sum, share) => sum + share.line, 0);
   }, [detail, picks]);
 
@@ -55,7 +56,7 @@ export default function SaleDetailScreen() {
     if (!detail || !anySelected || busy || !activeMethod) return;
     setBusy(true);
     try {
-      const list = Object.entries(picks).filter(([, q]) => q > 0).map(([saleItemId, quantity]) => ({ saleItemId, quantity }));
+      const list = Object.entries(picks).filter(([, q]) => q > 0).map(([saleItemId, quantity]) => ({ saleItemId, quantity: qtyFromUnits(quantity) }));
       const r = await processReturn(store.id, detail.header.id, list, activeMethod);
       const methodLabel = methods.find((m) => m.key === activeMethod)?.label ?? activeMethod;
       showAlert('Devolución procesada', `Se devolvieron ${money(r.grandTotal)} por ${activeMethod === 'account' ? 'la cuenta del cliente' : methodLabel}.`);
@@ -71,7 +72,7 @@ export default function SaleDetailScreen() {
     const isCredit = header.payment_method === 'credit';
     return {
       invoiceNo: header.invoice_no, soldAt: header.sold_at,
-      lines: items.map((i) => ({ name: i.name, quantity: i.quantity, lineTotal: i.line_total as Minor })),
+      lines: items.map((i) => ({ name: i.name, quantity: asQty(i.quantity), unitPrice: asMinor(i.unit_price), lineTotal: i.line_total as Minor })),
       subtotal: header.subtotal as Minor, discountTotal: header.discount_total as Minor,
       taxTotal: header.tax_total as Minor, grandTotal: header.grand_total as Minor,
       paymentLabel: PAYMENT_LABEL[header.payment_method] ?? header.payment_method,
@@ -138,20 +139,21 @@ export default function SaleDetailScreen() {
         <View style={[s.card, { backgroundColor: t.panel, borderColor: t.line }]}>
           {items.map((it, i) => {
             const remaining = it.quantity - it.returned;
+            const maxPick = Math.floor(remaining / 1000);
             const q = picks[it.id] ?? 0;
             return (
               <View key={it.id} style={[s.item, i < items.length - 1 && { borderBottomWidth: 1, borderColor: t.line }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.fg, fontWeight: '600' }} numberOfLines={1}>{it.name}</Text>
                   <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>
-                    {it.quantity} × {money(asMinor(it.unit_price))}{it.returned > 0 ? ` · ${it.returned} devueltos` : ''}
+                    {showQty(it.quantity)} × {money(asMinor(it.unit_price))}{it.returned > 0 ? ` · ${showQty(it.returned)} devueltos` : ''}
                   </Text>
                 </View>
                 {showReturns && remaining > 0 ? (
                   <View style={[s.stepper, { borderColor: q > 0 ? t.accent : t.line, backgroundColor: t.surfaceAlt }]}>
-                    <Pressable onPress={() => setQty(it.id, q - 1, remaining)} style={s.stepBtn} hitSlop={6}><Ionicons name="remove" size={18} color={t.fg} /></Pressable>
+                    <Pressable onPress={() => setQty(it.id, q - 1, maxPick)} style={s.stepBtn} hitSlop={6}><Ionicons name="remove" size={18} color={t.fg} /></Pressable>
                     <Text style={{ color: t.fg, fontWeight: '800', minWidth: 18, textAlign: 'center' }}>{q}</Text>
-                    <Pressable onPress={() => setQty(it.id, q + 1, remaining)} style={s.stepBtn} hitSlop={6}><Ionicons name="add" size={18} color={t.fg} /></Pressable>
+                    <Pressable onPress={() => setQty(it.id, q + 1, maxPick)} style={s.stepBtn} hitSlop={6}><Ionicons name="add" size={18} color={t.fg} /></Pressable>
                   </View>
                 ) : remaining <= 0 ? (
                   <Text style={{ color: t.muted, fontSize: 12 }}>Devuelto</Text>

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS } from '@surtivox/database';
+import { asQty } from '@surtivox/pos-core';
 import { assertReturnable, voidSaleOn, type SaleOpsDatabase } from './saleOps.ts';
 
 type Param = string | number | null;
@@ -47,9 +48,9 @@ function insertSale(db: DatabaseSync, opts: { customer: boolean }): void {
   db.prepare("INSERT INTO sales (id,store_id,invoice_no,customer_id,status,subtotal,grand_total,sold_at,created_at,updated_at,device_id) VALUES ('sale1','s1','INV-0001',?,'completed',2500,2500,?,?,?,'d1')")
     .run(opts.customer ? 'c1' : null, now, now, now);
   const item = db.prepare('INSERT INTO sale_items (id,sale_id,product_id,product_name_snapshot,unit_price,quantity,line_total,created_at,device_id) VALUES (?,?,?,?,?,?,?,?,?)');
-  item.run('i1', 'sale1', 'p1', 'Arroz', 2000, 1, 2000, now, 'd1');
-  item.run('i2', 'sale1', 'p2', 'Borrador', 500, 1, 500, now, 'd1');
-  const move = db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,reference_id,created_at,device_id) VALUES (?,?,?,'sale',-1,'sale','sale1',?,'d1')");
+  item.run('i1', 'sale1', 'p1', 'Arroz', 2000, 1000, 2000, now, 'd1');
+  item.run('i2', 'sale1', 'p2', 'Borrador', 500, 1000, 500, now, 'd1');
+  const move = db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,reference_type,reference_id,created_at,device_id) VALUES (?,?,?,'sale',-1000,'sale','sale1',?,'d1')");
   move.run('m1', 's1', 'p1', now);
   if (opts.customer) {
     db.prepare("INSERT INTO customer_ledger (id,store_id,customer_id,type,amount,reference_type,reference_id,created_at,device_id) VALUES ('l1','s1','c1','sale',2500,'sale','sale1',?,'d1')").run(now);
@@ -61,7 +62,7 @@ function ids() {
   return { newId: () => `id-${++n}`, deviceId: 'd1' };
 }
 
-const stock = (db: DatabaseSync) => Number((db.prepare("SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id='p1'").get() as { n: number }).n);
+const stock = (db: DatabaseSync) => Number((db.prepare("SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id='p1'").get() as { n: number }).n) / 1000;
 const balance = (db: DatabaseSync) => Number((db.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM customer_ledger WHERE customer_id='c1'").get() as { n: number }).n);
 
 test('voidSale restores tracked stock once, skips untracked and zeroes the credit balance', async () => {
@@ -109,12 +110,12 @@ test('assertReturnable rejects voided sales and over-returns, accepts the remain
   const db = testDb();
   insertSale(db, { customer: false });
   const a = adapter(db);
-  const check = { saleItemId: 'i1', name: 'Arroz', soldQuantity: 3, quantity: 2 };
+  const check = { saleItemId: 'i1', name: 'Arroz', soldQuantity: asQty(3000), quantity: asQty(2000) };
   await assertReturnable(a, 'sale1', [check]);
   db.prepare("INSERT INTO returns (id,store_id,sale_id,refund_method,subtotal,grand_total,created_at,updated_at,device_id) VALUES ('r1','s1','sale1','cash',2000,2000,1,1,'d1')").run();
-  db.prepare("INSERT INTO return_items (id,return_id,sale_item_id,product_name_snapshot,unit_price,quantity,line_total,created_at,device_id) VALUES ('ri1','r1','i1','Arroz',2000,2,4000,1,'d1')").run();
+  db.prepare("INSERT INTO return_items (id,return_id,sale_item_id,product_name_snapshot,unit_price,quantity,line_total,created_at,device_id) VALUES ('ri1','r1','i1','Arroz',2000,2000,4000,1,'d1')").run();
   await assert.rejects(assertReturnable(a, 'sale1', [check]), /más de 1 de Arroz/);
-  await assertReturnable(a, 'sale1', [{ ...check, quantity: 1 }]);
+  await assertReturnable(a, 'sale1', [{ ...check, quantity: asQty(1000) }]);
   db.prepare("UPDATE sales SET status='void' WHERE id='sale1'").run();
-  await assert.rejects(assertReturnable(a, 'sale1', [{ ...check, quantity: 1 }]), /anulada/);
+  await assert.rejects(assertReturnable(a, 'sale1', [{ ...check, quantity: asQty(1000) }]), /anulada/);
 });

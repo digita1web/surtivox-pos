@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { unitsPhrase } from '../../src/qtyText';
 import { View, Text, Pressable, FlatList, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -135,7 +136,7 @@ export default function Sales() {
               <View style={{ flex: 1, marginLeft: space.md }}>
                 <Text style={{ color: t.fg, fontWeight: '700' }}>{item.invoice_no}</Text>
                 <Text style={{ color: t.muted, fontSize: 12.5, marginTop: 2 }} numberOfLines={1}>
-                  {when(item.sold_at)} · {item.item_count} artículo{item.item_count === 1 ? '' : 's'} · {PAYMENT_LABEL_ES[item.payment_method] ?? item.payment_method}
+                  {when(item.sold_at)} · {unitsPhrase(item.item_count, 'artículo', 'artículos')} · {PAYMENT_LABEL_ES[item.payment_method] ?? item.payment_method}
                 </Text>
               </View>
               <Text style={{ color: t.fg, fontWeight: '800', fontSize: 16 }}>{money(asMinor(item.grand_total))}</Text>

@@ -9,7 +9,8 @@
  *   tax       = taxable × taxBps
  *   lineTotal = taxable + tax
  */
-import type { Bps, Minor } from '@surtivox/types';
+import type { Bps, Minor, Qty } from '@surtivox/types';
+import { multiplyByQty } from './quantity.ts';
 import {
   add,
   applyRate,
@@ -25,12 +26,17 @@ export type LineDiscount =
   | { readonly kind: 'amount'; readonly value: Minor }
   | { readonly kind: 'percent'; readonly bps: Bps };
 
-export interface CartLineInput {
+interface CartLineBase {
   readonly unitPrice: Minor;
-  readonly quantity: number; // integer >= 0
   readonly discount?: LineDiscount;
   readonly taxBps?: Bps; // line tax rate; omit or 0 for tax-free
 }
+
+export type CartLineInput = CartLineBase &
+  (
+    | { readonly quantity: number; readonly qty?: undefined } // whole units, integer >= 0
+    | { readonly qty: Qty; readonly quantity?: undefined } // thousandths of a unit
+  );
 
 export interface CartLineTotals {
   readonly gross: Minor;
@@ -56,14 +62,19 @@ function resolveLineDiscount(gross: Minor, discount: LineDiscount | undefined): 
   return min(applyRate(gross, discount.bps), gross);
 }
 
-export function computeLine(line: CartLineInput): CartLineTotals {
+function grossOf(line: CartLineInput): Minor {
+  if (line.qty !== undefined) return multiplyByQty(line.unitPrice, line.qty);
   if (!Number.isInteger(line.quantity) || line.quantity < 0) {
     throw new RangeError(`quantity must be a non-negative integer, got ${line.quantity}`);
   }
+  return multiplyByQuantity(line.unitPrice, line.quantity);
+}
+
+export function computeLine(line: CartLineInput): CartLineTotals {
   if (line.unitPrice < 0) {
     throw new RangeError(`unitPrice must be non-negative, got ${line.unitPrice}`);
   }
-  const gross = multiplyByQuantity(line.unitPrice, line.quantity);
+  const gross = grossOf(line);
   const discount = resolveLineDiscount(gross, line.discount);
   const taxable = subtract(gross, discount);
   const tax = line.taxBps ? applyRate(taxable, line.taxBps) : zero();

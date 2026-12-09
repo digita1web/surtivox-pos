@@ -1,4 +1,4 @@
-import type { Minor } from '@surtivox/pos-core';
+import { asQty, formatQty, type Minor, type Qty } from '@surtivox/pos-core';
 import { allowedRefundMethods, computeReturnRefunds, refundMethodError } from './effectiveLines.ts';
 import { assertReturnable, type SaleOpsDatabase, type SaleOpsIds } from './saleOps.ts';
 
@@ -19,10 +19,10 @@ export interface SaleItemRow {
 export interface SaleDetail { header: SaleHeader; items: SaleItemRow[]; refundedTotal: number }
 
 export type RefundMethod = 'cash' | 'card' | 'bank' | 'account';
-export interface ReturnPick { saleItemId: string; quantity: number }
+export interface ReturnPick { saleItemId: string; quantity: Qty }
 export interface ReturnReceipt {
   saleInvoice: string; refundMethod: RefundMethod;
-  lines: { name: string; quantity: number; lineTotal: Minor }[];
+  lines: { name: string; quantity: Qty; lineTotal: Minor }[];
   subtotal: Minor; taxTotal: Minor; grandTotal: Minor; createdAt: number;
 }
 
@@ -77,14 +77,14 @@ export async function processReturnOn(
     if (pick.quantity <= 0) continue;
     wanted.set(pick.saleItemId, (wanted.get(pick.saleItemId) ?? 0) + pick.quantity);
   }
-  const merged: ReturnPick[] = [...wanted].map(([saleItemId, quantity]) => ({ saleItemId, quantity }));
+  const merged: ReturnPick[] = [...wanted].map(([saleItemId, quantity]) => ({ saleItemId, quantity: asQty(quantity) }));
   const shares = computeReturnRefunds(detail.header.grand_total, detail.items, merged);
   const rows: { pick: ReturnPick; item: SaleItemRow; refundLine: number; refundTax: number }[] = [];
   for (const pick of merged) {
     const item = detail.items.find((i) => i.id === pick.saleItemId);
     if (!item) throw new Error('No se encontró el artículo en la venta');
-    const remaining = item.quantity - item.returned;
-    if (pick.quantity > remaining) throw new Error(`No puedes devolver más de ${remaining} de ${item.name}`);
+    const remaining = asQty(item.quantity - item.returned);
+    if (pick.quantity > remaining) throw new Error(`No puedes devolver más de ${formatQty(remaining)} de ${item.name}`);
     const share = shares.find((x) => x.id === item.id)!;
     rows.push({ pick, item, refundLine: share.line, refundTax: share.tax });
   }
@@ -95,7 +95,7 @@ export async function processReturnOn(
   const subtotal = grandTotal - taxTotal;
 
   await db.withTransactionAsync(async () => {
-    await assertReturnable(db, saleId, rows.map((r) => ({ saleItemId: r.item.id, name: r.item.name, soldQuantity: r.item.quantity, quantity: r.pick.quantity })));
+    await assertReturnable(db, saleId, rows.map((r) => ({ saleItemId: r.item.id, name: r.item.name, soldQuantity: asQty(r.item.quantity), quantity: r.pick.quantity })));
     await db.runAsync(
       `INSERT INTO returns (id,store_id,sale_id,customer_id,refund_method,subtotal,tax_total,grand_total,reason,created_at,updated_at,device_id,version)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,

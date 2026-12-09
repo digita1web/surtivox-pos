@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { asQty, formatQty, type Qty } from '@surtivox/pos-core';
 
 export type SaleOpsDatabase = Pick<SQLiteDatabase, 'getFirstAsync' | 'getAllAsync' | 'runAsync' | 'withTransactionAsync'>;
 
@@ -10,8 +11,8 @@ export interface SaleOpsIds {
 export interface ReturnCheck {
   saleItemId: string;
   name: string;
-  soldQuantity: number;
-  quantity: number;
+  soldQuantity: Qty;
+  quantity: Qty;
 }
 
 export async function assertReturnable(
@@ -26,8 +27,8 @@ export async function assertReturnable(
       'SELECT COALESCE(SUM(quantity),0) AS n FROM return_items WHERE sale_item_id=?',
       [check.saleItemId],
     );
-    const remaining = check.soldQuantity - (done?.n ?? 0);
-    if (check.quantity > remaining) throw new Error(`No puedes devolver más de ${remaining} de ${check.name}`);
+    const remaining = asQty(check.soldQuantity - (done?.n ?? 0));
+    if (check.quantity > remaining) throw new Error(`No puedes devolver más de ${formatQty(remaining)} de ${check.name}`);
   }
 }
 

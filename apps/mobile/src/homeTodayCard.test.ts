@@ -12,7 +12,7 @@ test('las cifras de Ventas de hoy bajan de línea en vez de salirse de la tarjet
 
 test('pedidos y artículos vendidos concuerdan en número', () => {
   assert.match(home, /stats\.orders === 1 \? 'pedido' : 'pedidos'/);
-  assert.match(home, /stats\.itemsSold === 1 \? 'artículo vendido' : 'artículos vendidos'/);
+  assert.match(home, /unitsPhrase\(stats\.itemsSold, 'artículo vendido', 'artículos vendidos'\)/);
 });
 
 test('los textos de las tarjetas de acción de Inicio no tienen palabras que Android parta a la mitad', () => {

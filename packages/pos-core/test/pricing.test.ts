@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { asBps, asMinor } from '@surtivox/types';
+import { asQty, qtyFromUnits } from '../src/quantity.ts';
 import {
   computeCart,
   computeLine,
@@ -153,4 +154,57 @@ test('cashSuggestionSteps scales up for large totals and respects zero-decimal c
   assert.ok(steps.includes(500) && steps.includes(1000));
   const yen = cashSuggestionSteps(asMinor(1280), 0); // 1,280 in a 0-decimal currency
   assert.deepEqual(yen.slice(0, 3), [1, 5, 10]);
+});
+
+test('computeLine con qty: 1,5 de un producto a 2.500 vale 3.750', () => {
+  const l = computeLine({ unitPrice: asMinor(2500), qty: asQty(1500) });
+  assert.equal(l.gross, 3750);
+  assert.equal(l.lineTotal, 3750);
+});
+
+test('computeLine con qty redondea la línea mitad lejos de cero', () => {
+  const l = computeLine({ unitPrice: asMinor(3), qty: asQty(1500) });
+  assert.equal(l.gross, 5);
+});
+
+test('computeLine con qty aplica descuento por porcentaje e impuesto sobre el bruto redondeado', () => {
+  const l = computeLine({
+    unitPrice: asMinor(2500),
+    qty: asQty(2500),
+    discount: { kind: 'percent', bps: asBps(1000) },
+    taxBps: asBps(1900),
+  });
+  assert.equal(l.gross, 6250);
+  assert.equal(l.discount, 625);
+  assert.equal(l.taxable, 5625);
+  assert.equal(l.tax, 1069);
+  assert.equal(l.lineTotal, 6694);
+});
+
+test('computeLine: quantity entera y qty equivalente dan el mismo resultado', () => {
+  for (let n = 0; n <= 40; n++) {
+    for (const price of [0, 1, 7, 999, 15000, 123457]) {
+      const old = computeLine({ unitPrice: asMinor(price), quantity: n, taxBps: asBps(1900) });
+      const nuevo = computeLine({ unitPrice: asMinor(price), qty: qtyFromUnits(n), taxBps: asBps(1900) });
+      assert.deepEqual(nuevo, old, `n=${n} precio=${price}`);
+    }
+  }
+});
+
+test('computeLine con qty rechaza cantidades no enteras en milésimas o negativas', () => {
+  assert.throws(() => computeLine({ unitPrice: asMinor(100), qty: asQty(1.5) }), RangeError);
+  assert.throws(() => computeLine({ unitPrice: asMinor(100), qty: asQty(-1) }), RangeError);
+});
+
+test('computeLine sigue rechazando fracciones en quantity', () => {
+  assert.throws(() => computeLine({ unitPrice: asMinor(100), quantity: 1.5 }), RangeError);
+});
+
+test('computeCart suma líneas con qty y líneas con quantity', () => {
+  const c = computeCart([
+    { unitPrice: asMinor(2500), qty: asQty(1500) },
+    { unitPrice: asMinor(1000), quantity: 2 },
+  ]);
+  assert.equal(c.subtotal, 5750);
+  assert.equal(c.grandTotal, 5750);
 });

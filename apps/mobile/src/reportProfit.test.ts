@@ -4,22 +4,22 @@ import { asMinor } from '@surtivox/pos-core';
 import { checkoutSaleOn, type CheckoutProduct } from './checkoutOps.ts';
 import { processReturnOn } from './returnOps.ts';
 import { reportSummaryOn } from './reportOps.ts';
-import { ACEITE, ARROZ, NOW, adapter, all, makeIds, memoryDb, one } from './moneyKit.test.ts';
+import { ACEITE, ARROZ, NOW, adapter, all, line, makeIds, memoryDb, one } from './moneyKit.test.ts';
 
 const cash = (received: number) => ({ paymentMethod: 'cash' as const, received: asMinor(received) });
 
 test('la utilidad de una venta sin descuento es precio menos costo', async () => {
   const db = memoryDb();
   const a = adapter(db);
-  await checkoutSaleOn(a, makeIds(), 's1', [{ product: ARROZ, quantity: 2 }, { product: ACEITE, quantity: 1 }], cash(16000), NOW);
+  await checkoutSaleOn(a, makeIds(), 's1', [line(ARROZ, 2), line(ACEITE, 1)], cash(16000), NOW);
   const r = await reportSummaryOn(a, 's1', 0);
-  assert.deepEqual({ ...r }, { totalSales: 16000, transactions: 1, itemsSold: 3, grossProfit: 5000, discountTotal: 0, refundTotal: 0 });
+  assert.deepEqual({ ...r }, { totalSales: 16000, transactions: 1, itemsSold: 3000, grossProfit: 5000, discountTotal: 0, refundTotal: 0 });
 });
 
 test('la utilidad de una venta con descuento general usa lo realmente cobrado', async () => {
   const db = memoryDb();
   const a = adapter(db);
-  await checkoutSaleOn(a, makeIds(), 's1', [{ product: ARROZ, quantity: 2 }, { product: ACEITE, quantity: 1 }], { ...cash(20000), discountBps: 1000 }, NOW);
+  await checkoutSaleOn(a, makeIds(), 's1', [line(ARROZ, 2), line(ACEITE, 1)], { ...cash(20000), discountBps: 1000 }, NOW);
   const r = await reportSummaryOn(a, 's1', 0);
   assert.equal(r.totalSales, 14400);
   assert.equal(r.grossProfit, 3400);
@@ -30,7 +30,7 @@ test('la utilidad descuenta el impuesto efectivo cuando hay descuento general', 
   const db = memoryDb();
   const a = adapter(db);
   const conIva: CheckoutProduct = { ...ACEITE, selling_price: 10000, cost_price: 6000, tax_bps: 1900 };
-  await checkoutSaleOn(a, makeIds(), 's1', [{ product: conIva, quantity: 1 }], { ...cash(20000), discountBps: 1000 }, NOW);
+  await checkoutSaleOn(a, makeIds(), 's1', [line(conIva, 1)], { ...cash(20000), discountBps: 1000 }, NOW);
   const r = await reportSummaryOn(a, 's1', 0);
   assert.equal(r.totalSales, 10710);
   assert.equal(r.grossProfit, 3000);
@@ -40,7 +40,7 @@ test('una devolución total de una venta con descuento deja utilidad, artículos
   const db = memoryDb();
   const a = adapter(db);
   const ids = makeIds();
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 2 }, { product: ACEITE, quantity: 1 }], { ...cash(20000), discountBps: 1000 }, NOW);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 2), line(ACEITE, 1)], { ...cash(20000), discountBps: 1000 }, NOW);
   const saleId = one<{ id: string }>(db, 'SELECT id FROM sales').id;
   const picks = all<{ id: string; quantity: number }>(db, 'SELECT id, quantity FROM sale_items').map((i) => ({ saleItemId: i.id, quantity: i.quantity }));
   await processReturnOn(a, ids, 's1', saleId, picks, 'cash', undefined, NOW + 5);
@@ -54,8 +54,8 @@ test('el reporte respeta el rango, ignora ventas anuladas y otras tiendas', asyn
   const db = memoryDb();
   const a = adapter(db);
   const ids = makeIds();
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 1 }], cash(2000), NOW - 10_000);
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 1 }], cash(2000), NOW);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 1)], cash(2000), NOW - 10_000);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 1)], cash(2000), NOW);
   db.prepare("UPDATE sales SET status='void' WHERE invoice_no='INV-0001'").run();
   const all0 = await reportSummaryOn(a, 's1', 0);
   assert.equal(all0.transactions, 1);

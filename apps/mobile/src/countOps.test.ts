@@ -2,9 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS } from '@surtivox/database';
+import { asQty, qtyFromUnits } from '@surtivox/pos-core';
 import type { SaleOpsDatabase } from './saleOps.ts';
 import { closeCountOn, countLinesOn, expectedStockOn, lastCountAtOn, openCountOn, recordCountOn, type CountIds } from './countOps.ts';
-import { countDiff, diffLabel, parseCounted } from './stockCount.ts';
+import { countDiff, diffLabel, parseCountedQty } from './stockCount.ts';
+
+const u = qtyFromUnits;
+const milli = asQty;
 
 type Param = string | number | null;
 
@@ -24,8 +28,8 @@ function testDb(): DatabaseSync {
   staff.run('e1', 'Ana', 'manager');
   staff.run('e2', 'Luis', 'owner');
   const move = db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,created_at,device_id) VALUES (?,?,?,'opening_stock',?,0,'d1')");
-  move.run('o1', 's1', 'p1', 10);
-  move.run('o3', 's1', 'p3', 4);
+  move.run('o1', 's1', 'p1', 10000);
+  move.run('o3', 's1', 'p3', 4000);
   return db;
 }
 
@@ -51,29 +55,50 @@ function ids(start = 1000): CountIds {
   return { newId: () => `id-${++serial}`, deviceId: 'd1', now: () => ++t };
 }
 
-const stock = (db: DatabaseSync, id: string) => Number((db.prepare('SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id=?').get(id) as { n: number }).n);
+const stock = (db: DatabaseSync, id: string) => Number((db.prepare('SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id=?').get(id) as { n: number }).n) / 1000;
 const movements = (db: DatabaseSync) => db.prepare('SELECT * FROM stock_movements ORDER BY id').all().map((r) => ({ ...r }));
 const count = (db: DatabaseSync, sql: string) => Number((db.prepare(sql).get() as { n: number }).n);
 
 test('countDiff separates shortage, surplus and no difference and values units at cost', () => {
-  assert.deepEqual(countDiff(10, 7, 1000), { delta: -3, kind: 'faltante', units: 3, value: 3000 });
-  assert.deepEqual(countDiff(10, 12, 1000), { delta: 2, kind: 'sobrante', units: 2, value: 2000 });
-  assert.deepEqual(countDiff(5, 5, 1000), { delta: 0, kind: 'sin_diferencia', units: 0, value: 0 });
-  assert.deepEqual(countDiff(-2, 5, 300), { delta: 7, kind: 'sobrante', units: 7, value: 2100 });
-  assert.equal(countDiff(4, 1, 0).value, 0);
-  assert.equal(countDiff(4, 1, -50).value, 0);
+  assert.deepEqual(countDiff(u(10), u(7), 1000), { delta: -3000, kind: 'faltante', units: 3000, value: 3000 });
+  assert.deepEqual(countDiff(u(10), u(12), 1000), { delta: 2000, kind: 'sobrante', units: 2000, value: 2000 });
+  assert.deepEqual(countDiff(u(5), u(5), 1000), { delta: 0, kind: 'sin_diferencia', units: 0, value: 0 });
+  assert.deepEqual(countDiff(milli(-2000), u(5), 300), { delta: 7000, kind: 'sobrante', units: 7000, value: 2100 });
+  assert.equal(countDiff(u(4), u(1), 0).value, 0);
+  assert.equal(countDiff(u(4), u(1), -50).value, 0);
 });
 
-test('parseCounted accepts only whole non negative quantities', () => {
-  assert.equal(parseCounted(' 12 '), 12);
-  assert.equal(parseCounted('0'), 0);
-  for (const bad of ['', '-1', '1.5', '1,5', 'abc', '12345678']) assert.equal(parseCounted(bad), null, bad);
+test('countDiff valora las fracciones y redondea mitad lejos de cero', () => {
+  assert.deepEqual(countDiff(milli(12500), milli(12250), 1800), { delta: -250, kind: 'faltante', units: 250, value: 450 });
+  assert.equal(countDiff(milli(1000), milli(750), 1801).value, 450);
+  assert.equal(countDiff(milli(1000), milli(750), 1803).value, 451);
+  assert.equal(countDiff(milli(1000), milli(1250), 1803).value, 451);
+});
+
+test('parseCountedQty acepta fracciones solo si la unidad las permite', () => {
+  assert.equal(parseCountedQty(' 12 ', false), 12000);
+  assert.equal(parseCountedQty('0', false), 0);
+  assert.equal(parseCountedQty('12', true), 12000);
+  assert.equal(parseCountedQty('1,5', true), 1500);
+  assert.equal(parseCountedQty('1.25', true), 1250);
+  assert.equal(parseCountedQty('0,001', true), 1);
+  for (const bad of ['', '-1', 'abc', '12345678', '1,5,5', '1,0005']) {
+    assert.equal(parseCountedQty(bad, false), null, bad);
+    assert.equal(parseCountedQty(bad, true), null, bad);
+  }
+  for (const frac of ['1.5', '1,5', '0,001']) assert.equal(parseCountedQty(frac, false), null, frac);
 });
 
 test('diffLabel uses neutral wording', () => {
-  assert.equal(diffLabel({ kind: 'faltante', units: 1 }), 'Faltante: 1 unidad');
-  assert.equal(diffLabel({ kind: 'sobrante', units: 3 }), 'Sobrante: 3 unidades');
-  assert.equal(diffLabel({ kind: 'sin_diferencia', units: 0 }), 'Sin diferencia');
+  assert.equal(diffLabel({ kind: 'faltante', units: u(1) }), 'Faltante: 1 unidad');
+  assert.equal(diffLabel({ kind: 'sobrante', units: u(3) }), 'Sobrante: 3 unidades');
+  assert.equal(diffLabel({ kind: 'sin_diferencia', units: u(0) }), 'Sin diferencia');
+});
+
+test('diffLabel muestra fracciones con coma y solo uno exacto va en singular', () => {
+  assert.equal(diffLabel({ kind: 'faltante', units: milli(1500) }), 'Faltante: 1,5 unidades');
+  assert.equal(diffLabel({ kind: 'sobrante', units: milli(250) }), 'Sobrante: 0,25 unidades');
+  assert.equal(diffLabel({ kind: 'faltante', units: milli(1) }), 'Faltante: 0,001 unidades');
 });
 
 test('a shortage inserts one adjustment linked to the count and leaves old movements untouched', async () => {
@@ -81,8 +106,8 @@ test('a shortage inserts one adjustment linked to the count and leaves old movem
   const before = movements(db);
   const a = adapter(db);
   const k = await openCountOn(a, ids(), 's1', 'e1');
-  const r = await recordCountOn(a, ids(2000), k, 'p1', 7);
-  assert.equal(r.expected, 10);
+  const r = await recordCountOn(a, ids(2000), k, 'p1', u(7));
+  assert.equal(r.expected, 10000);
   assert.equal(r.kind, 'faltante');
   assert.equal(r.value, 3000);
   assert.equal(stock(db, 'p1'), 7);
@@ -90,7 +115,7 @@ test('a shortage inserts one adjustment linked to the count and leaves old movem
   assert.deepEqual(after.filter((m) => before.some((b) => b.id === m.id)), before);
   const adj = after.find((m) => m.id === r.movementId)!;
   assert.equal(adj.type, 'adjustment');
-  assert.equal(adj.quantity_delta, -3);
+  assert.equal(adj.quantity_delta, -3000);
   assert.equal(adj.reference_type, 'stock_count');
   assert.equal(adj.reference_id, k);
   const line = db.prepare('SELECT * FROM stock_count_lines WHERE id=?').get(r.lineId) as Record<string, unknown>;
@@ -103,11 +128,11 @@ test('a surplus adds stock and no difference records the line without a movement
   const db = testDb();
   const a = adapter(db);
   const k = await openCountOn(a, ids(), 's1', null);
-  const over = await recordCountOn(a, ids(2000), k, 'p1', 12);
-  assert.equal(over.delta, 2);
+  const over = await recordCountOn(a, ids(2000), k, 'p1', u(12));
+  assert.equal(over.delta, 2000);
   assert.equal(stock(db, 'p1'), 12);
   const moves = count(db, 'SELECT COUNT(*) AS n FROM stock_movements');
-  const same = await recordCountOn(a, ids(3000), k, 'p3', 4);
+  const same = await recordCountOn(a, ids(3000), k, 'p3', u(4));
   assert.equal(same.kind, 'sin_diferencia');
   assert.equal(same.movementId, null);
   assert.equal(count(db, 'SELECT COUNT(*) AS n FROM stock_movements'), moves);
@@ -118,10 +143,10 @@ test('the expected stock is read at confirm time, so a sale during the count is 
   const db = testDb();
   const a = adapter(db);
   const k = await openCountOn(a, ids(), 's1', 'e1');
-  assert.equal(await expectedStockOn(a, 'p1'), 10);
-  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,created_at,device_id) VALUES ('v1','s1','p1','sale',-1,5,'d1')").run();
-  const r = await recordCountOn(a, ids(2000), k, 'p1', 9);
-  assert.equal(r.expected, 9);
+  assert.equal(await expectedStockOn(a, 'p1'), 10000);
+  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,created_at,device_id) VALUES ('v1','s1','p1','sale',-1000,5,'d1')").run();
+  const r = await recordCountOn(a, ids(2000), k, 'p1', u(9));
+  assert.equal(r.expected, 9000);
   assert.equal(r.kind, 'sin_diferencia');
 });
 
@@ -129,12 +154,12 @@ test('counting the same product again adjusts from the stock left by the first c
   const db = testDb();
   const a = adapter(db);
   const k = await openCountOn(a, ids(), 's1', 'e1');
-  await recordCountOn(a, ids(2000), k, 'p1', 7);
-  const again = await recordCountOn(a, ids(3000), k, 'p1', 8);
-  assert.equal(again.expected, 7);
-  assert.equal(again.delta, 1);
+  await recordCountOn(a, ids(2000), k, 'p1', u(7));
+  const again = await recordCountOn(a, ids(3000), k, 'p1', u(8));
+  assert.equal(again.expected, 7000);
+  assert.equal(again.delta, 1000);
   assert.equal(stock(db, 'p1'), 8);
-  assert.deepEqual((await countLinesOn(a, k)).map((l) => l.counted_qty), [8, 7]);
+  assert.deepEqual((await countLinesOn(a, k)).map((l) => l.counted_qty), [8000, 7000]);
 });
 
 test('invalid counts are rejected and leave nothing behind', async () => {
@@ -143,15 +168,15 @@ test('invalid counts are rejected and leave nothing behind', async () => {
   const k = await openCountOn(a, ids(), 's1', 'e1');
   const snapshot = () => [count(db, 'SELECT COUNT(*) AS n FROM stock_movements'), count(db, 'SELECT COUNT(*) AS n FROM stock_count_lines')];
   const start = snapshot();
-  await assert.rejects(recordCountOn(a, ids(), k, 'p1', -1), /entero/);
-  await assert.rejects(recordCountOn(a, ids(), k, 'p1', 1.5), /entero/);
-  await assert.rejects(recordCountOn(a, ids(), k, 'p2', 3), /no controla inventario/);
-  await assert.rejects(recordCountOn(a, ids(), k, 'p9', 3), /no existe en esta tienda/);
-  await assert.rejects(recordCountOn(a, ids(), 'nada', 'p1', 3), /no existe/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p1', milli(-1000)), /no es válida/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p1', milli(1500)), /solo admite unidades enteras/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p2', u(3)), /no controla inventario/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p9', u(3)), /no existe en esta tienda/);
+  await assert.rejects(recordCountOn(a, ids(), 'nada', 'p1', u(3)), /no existe/);
   db.prepare("UPDATE products SET deleted_at=1 WHERE id='p3'").run();
-  await assert.rejects(recordCountOn(a, ids(), k, 'p3', 3), /no existe en esta tienda/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p3', u(3)), /no existe en esta tienda/);
   assert.equal(await closeCountOn(a, ids(), k), true);
-  await assert.rejects(recordCountOn(a, ids(), k, 'p1', 3), /ya se terminó/);
+  await assert.rejects(recordCountOn(a, ids(), k, 'p1', u(3)), /ya se terminó/);
   assert.deepEqual(snapshot(), start);
 });
 
@@ -179,7 +204,7 @@ test('lastCountAt is the latest counted line of the store', async () => {
   assert.equal(await lastCountAtOn(a, 's1'), null);
   const k = await openCountOn(a, ids(), 's1', 'e1');
   assert.equal(await lastCountAtOn(a, 's1'), null);
-  await recordCountOn(a, ids(5000), k, 'p1', 10);
+  await recordCountOn(a, ids(5000), k, 'p1', u(10));
   assert.equal(await lastCountAtOn(a, 's1'), 5001);
   assert.equal(await lastCountAtOn(a, 's2'), null);
 });
@@ -209,4 +234,38 @@ test('periodRange covers today from midnight, rolling windows and everything', a
   assert.equal(periodRange('7d', now).from, now - 7 * 86_400_000);
   assert.equal(periodRange('30d', now).from, now - 30 * 86_400_000);
   assert.deepEqual(periodRange('todo', now), { from: 0, to: now + 1 });
+});
+
+
+function withCable(): DatabaseSync {
+  const db = testDb();
+  db.prepare("INSERT INTO products (id,store_id,name,cost_price,selling_price,unit,track_inventory,created_at,updated_at,device_id) VALUES ('p4','s1','Cable',1800,2500,'m',1,0,0,'d1')").run();
+  db.prepare("INSERT INTO stock_movements (id,store_id,product_id,type,quantity_delta,created_at,device_id) VALUES ('o4','s1','p4','opening_stock',12500,0,'d1')").run();
+  return db;
+}
+
+test('un producto en metros se cuenta con fracciones y el ajuste es exacto', async () => {
+  const db = withCable();
+  const a = adapter(db);
+  const k = await openCountOn(a, ids(), 's1', 'e1');
+  const r = await recordCountOn(a, ids(2000), k, 'p4', milli(12250));
+  assert.equal(r.expected, 12500);
+  assert.equal(r.delta, -250);
+  assert.equal(r.kind, 'faltante');
+  assert.equal(r.units, 250);
+  assert.equal(r.value, 450);
+  assert.equal(stock(db, 'p4') * 1000, 12250);
+  const line = db.prepare('SELECT expected_qty, counted_qty FROM stock_count_lines WHERE id=?').get(r.lineId) as Record<string, number>;
+  assert.deepEqual({ ...line }, { expected_qty: 12500, counted_qty: 12250 });
+});
+
+test('un producto por unidad rechaza contar fracciones y no deja nada escrito', async () => {
+  const db = withCable();
+  const a = adapter(db);
+  const k = await openCountOn(a, ids(), 's1', 'e1');
+  const lines = () => count(db, 'SELECT COUNT(*) AS n FROM stock_count_lines');
+  const moves = () => count(db, 'SELECT COUNT(*) AS n FROM stock_movements');
+  const [l0, m0] = [lines(), moves()];
+  await assert.rejects(recordCountOn(a, ids(), k, 'p1', milli(9500)), /Arroz solo admite unidades enteras/);
+  assert.deepEqual([lines(), moves()], [l0, m0]);
 });

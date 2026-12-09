@@ -1,7 +1,8 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import { toCsv, parseCsv, fromMajorString, asMinor } from '@surtivox/pos-core';
+import { csvQtyText, qtyFromCsv } from './csvQty';
+import { toCsv, parseCsv, fromMajorString, asMinor, asQty } from '@surtivox/pos-core';
 import {
   listProducts, salesExportRows, findProductByBarcode, createProduct, updateProductFields, getStore, setLocalSetting,
 } from './repos';
@@ -28,9 +29,9 @@ export async function exportProducts(store: Store): Promise<number> {
   const dec = APP_CURRENCY.decimals;
   const products = await listProducts(store.id);
   const rows = products.map((p) => [
-    p.name, p.barcode ?? '', major(p.selling_price, dec), major(p.cost_price, dec), String(p.tax_bps / 100), String(p.stock),
+    p.name, p.barcode ?? '', major(p.selling_price, dec), major(p.cost_price, dec), String(p.tax_bps / 100), csvQtyText(p.stock), p.unit ?? 'unit',
   ]);
-  const csv = toCsv(['name', 'barcode', 'selling_price', 'cost_price', 'tax_percent', 'stock'], rows);
+  const csv = toCsv(['name', 'barcode', 'selling_price', 'cost_price', 'tax_percent', 'stock', 'unit'], rows);
   await writeAndShare(`products-${stamp()}.csv`, csv);
   return products.length;
 }
@@ -39,7 +40,7 @@ export async function exportSales(store: Store): Promise<number> {
   const dec = APP_CURRENCY.decimals;
   const rows = await salesExportRows(store.id);
   const body = rows.map((r) => [
-    r.invoice_no, localDateTimeText(r.sold_at), r.product, String(r.quantity),
+    r.invoice_no, localDateTimeText(r.sold_at), r.product, csvQtyText(r.quantity),
     major(r.unit_price, dec), major(r.line_total, dec), major(r.grand_total, dec),
   ]);
   const csv = toCsv(['invoice', 'date', 'product', 'quantity', 'unit_price', 'line_total', 'sale_total'], body);
@@ -183,6 +184,7 @@ const ALIASES: Record<string, string[]> = {
   cost_price: ['cost_price', 'cost', 'buy'],
   tax_percent: ['tax_percent', 'tax', 'tax%'],
   stock: ['stock', 'quantity', 'qty', 'opening_stock'],
+  unit: ['unit', 'unidad'],
 };
 
 function columnIndex(headers: string[], field: keyof typeof ALIASES): number {
@@ -209,6 +211,7 @@ export async function importProducts(store: Store): Promise<ImportResult | null>
   const iCost = columnIndex(headers, 'cost_price');
   const iTax = columnIndex(headers, 'tax_percent');
   const iStock = columnIndex(headers, 'stock');
+  const iUnit = columnIndex(headers, 'unit');
   if (iName < 0 || iSell < 0) throw new Error('El CSV debe incluir al menos las columnas "name" y "selling_price"');
 
   const dec = APP_CURRENCY.decimals;
@@ -224,14 +227,15 @@ export async function importProducts(store: Store): Promise<ImportResult | null>
       if (sellingPrice <= 0) { skipped++; continue; }
       const costPrice = iCost >= 0 ? fromMajorString(row[iCost]?.trim() || '0', dec) : asMinor(0);
       const taxBps = iTax >= 0 ? Math.max(0, Math.round((parseFloat(row[iTax]?.trim() || '0') || 0) * 100)) : 0;
-      const openingStock = iStock >= 0 ? Math.max(0, Math.floor(parseFloat(row[iStock]?.trim() || '0') || 0)) : 0;
+      const openingStock = iStock >= 0 ? qtyFromCsv(row[iStock] ?? '') : asQty(0);
+      const unit = iUnit >= 0 ? (row[iUnit] ?? '').trim() || null : null;
 
       const existing = barcode ? await findProductByBarcode(store.id, barcode) : null;
       if (existing) {
         await updateProductFields({ id: existing.id, name, sellingPrice, costPrice, taxBps, barcode });
         updated++;
       } else {
-        await createProduct({ storeId: store.id, name, barcode: barcode || null, imageUri: null, sellingPrice, costPrice, taxBps, openingStock });
+        await createProduct({ storeId: store.id, name, barcode: barcode || null, imageUri: null, sellingPrice, costPrice, taxBps, openingStock, unit });
         created++;
       }
     } catch { skipped++; }

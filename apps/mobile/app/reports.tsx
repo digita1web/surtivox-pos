@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
+import { showQty, unitsPhrase } from '../src/qtyText';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Screen, scrollProps } from '../src/pos/Screen';
 import { Chip, ChipRow } from '../src/pos/kit';
 import { Ionicons } from '@expo/vector-icons';
-import { asMinor } from '@surtivox/pos-core';
+import { asMinor, asQty } from '@surtivox/pos-core';
 import {
   reportSummary, paymentBreakdown, paymentsReceived, bestSellers, lowStockProducts, outstandingCredit,
   type ReportSummary, type PaymentsReceived, type PaymentSlice, type BestSeller, type LowStockItem, type OutstandingTotal,
@@ -42,7 +43,7 @@ export default function Reports() {
   const store = useSession((s) => s.store)!;
   const money = useMoney();
   const [range, setRange] = useState<Range>('today');
-  const [summary, setSummary] = useState<ReportSummary>({ totalSales: 0, transactions: 0, itemsSold: 0, grossProfit: 0, discountTotal: 0, refundTotal: 0 });
+  const [summary, setSummary] = useState<ReportSummary>({ totalSales: 0, transactions: 0, itemsSold: asQty(0), grossProfit: 0, discountTotal: 0, refundTotal: 0 });
   const [payments, setPayments] = useState<PaymentSlice[]>([]);
   const [received, setReceived] = useState<PaymentsReceived>({ total: 0, count: 0 });
   const [sellers, setSellers] = useState<BestSeller[]>([]);
@@ -81,7 +82,7 @@ export default function Reports() {
           <Text style={{ color: t.accentFg, fontSize: 34, fontWeight: '800', marginTop: 4 }}>{money(asMinor(summary.totalSales))}</Text>
           <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="receipt-outline" size={15} color={t.accentFg} /><Text style={{ color: t.accentFg, opacity: 0.95 }}>{summary.transactions} venta{summary.transactions === 1 ? '' : 's'}</Text></View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="cube-outline" size={15} color={t.accentFg} /><Text style={{ color: t.accentFg, opacity: 0.95 }}>{summary.itemsSold} artículo{summary.itemsSold === 1 ? '' : 's'}</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="cube-outline" size={15} color={t.accentFg} /><Text style={{ color: t.accentFg, opacity: 0.95 }}>{unitsPhrase(summary.itemsSold, 'artículo', 'artículos')}</Text></View>
           </View>
         </View>
 
@@ -142,7 +143,7 @@ export default function Reports() {
               <View style={[s.rank, { backgroundColor: t.accentSoft }]}><Text style={{ color: t.accent, fontWeight: '800' }}>{i + 1}</Text></View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={{ color: t.fg, fontWeight: '600' }} numberOfLines={1}>{b.name}</Text>
-                <Text style={{ color: t.muted, fontSize: 12 }}>{b.qty} vendido{b.qty === 1 ? '' : 's'}</Text>
+                <Text style={{ color: t.muted, fontSize: 12 }}>{unitsPhrase(b.qty, 'vendido', 'vendidos')}</Text>
               </View>
               <Text style={{ color: t.fg, fontWeight: '700' }}>{money(asMinor(b.revenue))}</Text>
             </View>
@@ -171,7 +172,7 @@ export default function Reports() {
             <View key={p.id} style={[s.listRow, i < lowStock.length - 1 && { borderBottomWidth: 1, borderColor: t.line }]}>
               <Ionicons name="alert-circle-outline" size={20} color={p.stock <= 0 ? t.danger : t.warn} />
               <Text style={{ color: t.fg, fontWeight: '600', flex: 1, marginLeft: 10 }} numberOfLines={1}>{p.name}</Text>
-              <Text style={{ color: p.stock <= 0 ? t.dangerText : t.warnText, fontWeight: '700' }}>{p.stock <= 0 ? 'Agotado' : `Quedan ${p.stock}`}</Text>
+              <Text style={{ color: p.stock <= 0 ? t.dangerText : t.warnText, fontWeight: '700' }}>{p.stock <= 0 ? 'Agotado' : `Quedan ${showQty(p.stock)}`}</Text>
             </View>
           ))}
         </View>

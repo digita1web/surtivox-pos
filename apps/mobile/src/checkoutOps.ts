@@ -1,4 +1,5 @@
-import { computeCart, settlePayments, asMinor, asBps, type CartLineInput, type Minor } from '@surtivox/pos-core';
+import { computeCart, settlePayments, asMinor, asBps, type CartLineInput, type Minor, type Qty } from '@surtivox/pos-core';
+import { allowsFractionOn, assertQtyAllowed } from './quantityGuard.ts';
 import type { SaleOpsDatabase, SaleOpsIds } from './saleOps.ts';
 import { runGuarded } from './serialQueue.ts';
 
@@ -16,13 +17,13 @@ export interface CheckoutProduct {
 
 export interface CheckoutLine {
   product: CheckoutProduct;
-  quantity: number;
+  quantity: Qty;
 }
 
 export interface Receipt {
   invoiceNo: string;
   paymentMethod: PaymentMethod;
-  lines: { name: string; quantity: number; lineTotal: Minor }[];
+  lines: { name: string; quantity: Qty; unitPrice: Minor; lineTotal: Minor }[];
   subtotal: Minor;
   discountTotal: Minor;
   taxTotal: Minor;
@@ -74,9 +75,10 @@ async function performCheckout(
   const isCredit = opts.paymentMethod === 'credit';
   if (isCredit && !opts.customerId) throw new Error('Selecciona un cliente para una venta fiada');
 
+  for (const l of lines) assertQtyAllowed(l.quantity, !l.product.isQuick && (await allowsFractionOn(db, l.product.id)), l.product.name);
   const cartInputs: CartLineInput[] = lines.map((l) => ({
     unitPrice: asMinor(l.product.selling_price),
-    quantity: l.quantity,
+    qty: l.quantity,
     taxBps: asBps(l.product.tax_bps),
   }));
   const cartDiscount = opts.discountBps && opts.discountBps > 0
@@ -131,7 +133,7 @@ async function performCheckout(
   return {
     invoiceNo,
     paymentMethod: opts.paymentMethod,
-    lines: lines.map((l, i) => ({ name: l.product.name, quantity: l.quantity, lineTotal: totals.lines[i]!.lineTotal })),
+    lines: lines.map((l, i) => ({ name: l.product.name, quantity: l.quantity, unitPrice: asMinor(l.product.selling_price), lineTotal: totals.lines[i]!.lineTotal })),
     subtotal: totals.subtotal,
     discountTotal: totals.discountTotal,
     taxTotal: totals.taxTotal,

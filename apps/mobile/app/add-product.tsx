@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { View, Text, TextInput, Pressable, Image, ActivityIndicator, Modal, Keyboard, StyleSheet } from 'react-native';
 import { showAlert } from '../src/pos/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { toMajorNumber, asMinor } from '@surtivox/pos-core';
+import { toMajorNumber, asMinor, asQty, formatQty, qtyFromUnits } from '@surtivox/pos-core';
 import {
   getStore, createProduct, getProduct, updateProductFields, updateProductPrices, deleteProduct, clearProductReview, listCategories, ensureCategory,
   findProductByBarcode, DEFAULT_LOW_STOCK, type Store, type Category, type Product,
@@ -112,7 +113,7 @@ export default function AddProduct() {
       setPrice(String(toMajorNumber(asMinor(p.selling_price), d)));
       setCost(p.cost_price ? String(toMajorNumber(asMinor(p.cost_price), d)) : '');
       setTaxPct(String(p.tax_bps / 100)); setSku(p.sku ?? ''); setUnit(p.unit ?? 'unit');
-      setLowStock(p.low_stock_threshold != null ? String(p.low_stock_threshold) : '');
+      setLowStock(p.low_stock_threshold != null ? formatQty(asQty(p.low_stock_threshold)) : '');
       setCategoryId(p.category_id ?? null); setCurrentStock(p.stock);
     });
   }, [editId, store]);
@@ -234,8 +235,8 @@ export default function AddProduct() {
       const costPrice = cost ? parseCurrencyInput(cost, APP_CURRENCY.code) : asMinor(0);
       const taxBps = Math.round(parseFloat(taxPct || '0') * 100);
       if (!(taxBps >= 0)) throw new Error('El impuesto debe ser 0 o mayor');
-      const openingStock = Math.max(0, Math.floor(parseFloat(stock || '0')));
-      const lowStockThreshold = lowStock.trim() === '' ? null : Math.max(0, Math.floor(parseFloat(lowStock)));
+      const openingStock = qtyFromUnits(Math.max(0, Math.floor(parseFloat(stock || '0'))));
+      const lowStockThreshold = lowStock.trim() === '' ? null : qtyFromUnits(Math.max(0, Math.floor(parseFloat(lowStock))));
       setBusy(true);
       let catId = categoryId;
       if (addingCategory && newCategory.trim()) catId = await ensureCategory(store.id, newCategory);
@@ -403,7 +404,7 @@ export default function AddProduct() {
         <>
           <Text style={[st.label, { color: t.muted }]}>Unidades disponibles</Text>
           <View style={[st.input, { borderColor: t.line, backgroundColor: t.surfaceAlt }]}>
-            <Text style={{ color: t.fg, fontSize: 16 }}>{currentStock ?? '…'} {UNIT_LABEL[unit] ?? unit}</Text>
+            <Text style={{ color: t.fg, fontSize: 16 }}>{currentStock === null ? '…' : showQty(currentStock)} {UNIT_LABEL[unit] ?? unit}</Text>
           </View>
           <Text style={{ color: t.faint, fontSize: 11, marginTop: 6 }}>Cambia las unidades desde Más → Compras / reabastecer para que quede registrado cada movimiento.</Text>
         </>

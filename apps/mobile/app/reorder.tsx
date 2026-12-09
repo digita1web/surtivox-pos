@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -89,7 +90,7 @@ export default function Reorder() {
               <UrgencyBadge urgency={item.urgency} />
             </View>
             <View style={{ marginTop: space.md }}>
-              <Row label="Disponibles" value={String(item.current_stock)} />
+              <Row label="Disponibles" value={showQty(item.current_stock)} />
               <Row label="Venta diaria" value={`${item.units_per_day} u/día`} />
             </View>
             <View style={{ marginTop: space.md }}>

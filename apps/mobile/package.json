@@ -14,6 +14,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~57.0.19",
     "@expo/vector-icons": "^15.1.1",
+    "@point-of-sale/receipt-printer-encoder": "^4.0.1",
     "@surtivox/database": "workspace:*",
     "@surtivox/pos-core": "workspace:*",
     "@surtivox/types": "workspace:*",

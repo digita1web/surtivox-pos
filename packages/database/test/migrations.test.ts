@@ -24,7 +24,7 @@ function tableNames(db: DatabaseSync): string[] {
 test('runMigrations applies all schema migrations in order', async () => {
   const db = new DatabaseSync(':memory:');
   const applied = await runMigrations(adapter(db), MIGRATIONS);
-  assert.deepEqual(applied, ['0000_init', '0001_customers', '0002_returns', '0003_suppliers', '0004_staff', '0005_sync', '0006_store_profile', '0007_shops', '0008_market_prices', '0009_barcode_lookups', '0010_local_settings', '0011_catalog_client', '0012_stock_counts', '0013_sync_schema']);
+  assert.deepEqual(applied, ['0000_init', '0001_customers', '0002_returns', '0003_suppliers', '0004_staff', '0005_sync', '0006_store_profile', '0007_shops', '0008_market_prices', '0009_barcode_lookups', '0010_local_settings', '0011_catalog_client', '0012_stock_counts', '0013_sync_schema', '0014_fractional_quantities']);
 
   const tables = tableNames(db);
   for (const t of [
@@ -52,6 +52,7 @@ test('runMigrations applies all schema migrations in order', async () => {
     'catalog_cache',
     'stock_counts',
     'stock_count_lines',
+    'units',
     '_migrations',
   ]) {
     assert.ok(tables.includes(t), `expected table ${t}, got ${tables.join(', ')}`);
@@ -163,7 +164,7 @@ test('0012 adds stock counts on a database that already has sales and stock', as
   const stock = () => (db.prepare(`SELECT SUM(quantity_delta) AS n FROM stock_movements WHERE product_id='p1'`).get() as { n: number }).n;
   assert.equal(stock(), 7);
 
-  assert.deepEqual(await runMigrations(adapter(db), MIGRATIONS), ['0012_stock_counts', '0013_sync_schema']);
+  assert.deepEqual(await runMigrations(adapter(db), MIGRATIONS.filter((m) => m.id < '0014')), ['0012_stock_counts', '0013_sync_schema']);
   assert.equal(stock(), 7);
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM stock_counts').get() as { c: number }).c, 0);
 

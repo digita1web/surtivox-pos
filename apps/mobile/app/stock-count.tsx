@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
+import { showQty } from '../src/qtyText';
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { asMinor } from '@surtivox/pos-core';
+import { asMinor, asQty } from '@surtivox/pos-core';
 import {
   listProducts, openStockCount, recordStockCount, closeStockCount, stockCountLines, expectedStock,
   type Product, type CountLine,
@@ -14,7 +15,7 @@ import { ScanModal } from '../src/pos/ScanModal';
 import { useTheme, space, radius } from '../src/theme';
 import { Screen, IconButton, listProps } from '../src/pos/Screen';
 import { SearchField, PrimaryButton, EmptyState } from '../src/pos/kit';
-import { countDiff, diffLabel, parseCounted, productForCode, searchCountable, countableProducts } from '../src/stockCount';
+import { countDiff, diffLabel, parseCountedQty, productForCode, searchCountable, countableProducts } from '../src/stockCount';
 
 export default function StockCount() {
   const t = useTheme();
@@ -28,7 +29,7 @@ export default function StockCount() {
   const [lines, setLines] = useState<CountLine[]>([]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Product | null>(null);
-  const [expected, setExpected] = useState(0);
+  const [expected, setExpected] = useState(asQty(0));
   const [countedText, setCountedText] = useState('');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,7 @@ export default function StockCount() {
 
   const matches = useMemo(() => searchCountable(products, query), [products, query]);
   const trackedCount = useMemo(() => countableProducts(products).length, [products]);
-  const counted = parseCounted(countedText);
+  const counted = parseCountedQty(countedText, false);
   const preview = selected && counted !== null ? countDiff(expected, counted, selected.cost_price) : null;
   const countedProducts = useMemo(() => new Set(lines.map((l) => l.product_id)).size, [lines]);
 
@@ -72,7 +73,7 @@ export default function StockCount() {
       const r = await recordStockCount(countId, selected.id, counted);
       setLines(await stockCountLines(countId));
       const changed = r.expected !== expected
-        ? ` El sistema pasó de ${expected} a ${r.expected} mientras contabas, y se usó ${r.expected}.`
+        ? ` El sistema pasó de ${showQty(expected)} a ${showQty(r.expected)} mientras contabas, y se usó ${showQty(r.expected)}.`
         : '';
       const value = r.units > 0 ? ` · ${money(asMinor(r.value))} a costo` : '';
       showAlert('Conteo guardado', `${r.name}: ${diffLabel(r)}${value}.${changed}`);
@@ -121,7 +122,7 @@ export default function StockCount() {
           <View style={s.compare}>
             <View style={s.box}>
               <Text style={[s.boxLabel, { color: t.muted }]}>Esperado</Text>
-              <Text style={[s.boxValue, { color: t.fg }]}>{expected}</Text>
+              <Text style={[s.boxValue, { color: t.fg }]}>{showQty(expected)}</Text>
               <Text style={{ color: t.muted, fontSize: 12 }}>según el sistema</Text>
             </View>
             <View style={s.box}>
@@ -183,12 +184,12 @@ export default function StockCount() {
               ListHeaderComponent={<Text style={[s.section, { color: t.muted }]}>Contados en este conteo</Text>}
               ItemSeparatorComponent={() => <View style={{ height: space.sm }} />}
               renderItem={({ item }) => {
-                const d = countDiff(item.expected_qty, item.counted_qty, item.unit_cost);
+                const d = countDiff(asQty(item.expected_qty), asQty(item.counted_qty), item.unit_cost);
                 return (
                   <View style={[s.row, { backgroundColor: t.panel, borderColor: t.line }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: t.fg, fontWeight: '700' }} numberOfLines={1}>{item.product_name_snapshot}</Text>
-                      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>Esperado {item.expected_qty} · contado {item.counted_qty}</Text>
+                      <Text style={{ color: t.muted, fontSize: 12, marginTop: 2 }}>Esperado {showQty(item.expected_qty)} · contado {showQty(item.counted_qty)}</Text>
                     </View>
                     <Text style={{ color: d.kind === 'faltante' ? t.warnText : t.muted, fontWeight: '700' }}>{diffLabel(d)}</Text>
                   </View>

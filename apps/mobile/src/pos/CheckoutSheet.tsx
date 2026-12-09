@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { computeCart, suggestCashAmounts, cashSuggestionSteps, asMinor, asBps, type Minor } from '@surtivox/pos-core';
+import { computeCart, suggestCashAmounts, cashSuggestionSteps, asMinor, asBps, qtyFromUnits, type Minor } from '@surtivox/pos-core';
 import { useCart } from '../cart';
 import { useSession, currencyOf } from '../session';
 import { useCheckoutUI } from '../checkoutUI';
@@ -69,7 +69,7 @@ export function CheckoutSheet() {
   const cashSteps = currency.code === 'COP' ? COP_CASH_STEPS : cashSuggestionSteps(totals.grandTotal, currency.decimals);
   const suggestions = suggestCashAmounts(totals.grandTotal, cashSteps).slice(0, 5);
   const blocked = lines.length === 0 || (isCredit && !customer) || busy;
-  const outOfStock = lines.filter((it) => it.quantity > it.product.stock);
+  const outOfStock = lines.filter((it) => qtyFromUnits(it.quantity) > it.product.stock);
 
   const reset = () => { setReceived(''); setDiscountOn(false); setDiscountPct(''); setMethod('cash'); setCustomer(null); };
   // Reset local entry state on cancel so a discount/cash amount never carries
@@ -90,7 +90,7 @@ export function CheckoutSheet() {
     submitting.current = true;
     setBusy(true);
     try {
-      const receipt = await checkoutSale(store.id, lines, {
+      const receipt = await checkoutSale(store.id, lines.map((it) => ({ product: it.product, quantity: qtyFromUnits(it.quantity) })), {
         paymentMethod, received: receivedMinor, discountBps, customerId: customer?.id ?? null, staffId: staff?.id ?? null,
       });
       cart.clear();

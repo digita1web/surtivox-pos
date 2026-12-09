@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { showQty } from '../qtyText';
 import { View, Text, Pressable, Modal, StyleSheet, Image } from 'react-native';
 import { showAlert } from './alert';
 import { Ionicons } from '@expo/vector-icons';
@@ -59,7 +60,7 @@ export function ReceiptModal() {
           {contact ? <Text style={{ color: t.muted, fontSize: 11, marginBottom: 16, textAlign: 'center' }}>{contact}</Text> : <View style={{ marginBottom: 16 }} />}
 
           {receipt.lines.map((l, i) => (
-            <Row key={i} label={`${l.name} ×${l.quantity}`} value={money(l.lineTotal)} />
+            <Row key={i} label={`${l.name} ×${showQty(l.quantity)}`} value={money(l.lineTotal)} />
           ))}
           <View style={[s.dashed, { borderColor: t.line }]} />
           <Row label="Subtotal" value={money(receipt.subtotal)} />

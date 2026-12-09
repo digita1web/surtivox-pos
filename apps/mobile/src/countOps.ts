@@ -1,3 +1,5 @@
+import { asQty, type Qty } from '@surtivox/pos-core';
+import { allowsFractionOn, assertQtyAllowed } from './quantityGuard.ts';
 import type { SaleOpsDatabase } from './saleOps.ts';
 import { countDiff, type CountKind } from './stockCount.ts';
 
@@ -11,11 +13,11 @@ export interface CountResult {
   lineId: string;
   productId: string;
   name: string;
-  expected: number;
-  counted: number;
-  delta: number;
+  expected: Qty;
+  counted: Qty;
+  delta: Qty;
   kind: CountKind;
-  units: number;
+  units: Qty;
   value: number;
   movementId: string | null;
 }
@@ -33,11 +35,11 @@ export interface CountLine {
 
 const clock = (ids: CountIds) => (ids.now ? ids.now() : Date.now());
 
-export async function expectedStockOn(db: Pick<SaleOpsDatabase, 'getFirstAsync'>, productId: string): Promise<number> {
+export async function expectedStockOn(db: Pick<SaleOpsDatabase, 'getFirstAsync'>, productId: string): Promise<Qty> {
   const row = await db.getFirstAsync<{ n: number }>(
     'SELECT COALESCE(SUM(quantity_delta),0) AS n FROM stock_movements WHERE product_id=?', [productId],
   );
-  return Number(row?.n ?? 0);
+  return asQty(Number(row?.n ?? 0));
 }
 
 export async function openCountOn(db: SaleOpsDatabase, ids: CountIds, storeId: string, staffId: string | null): Promise<string> {
@@ -61,9 +63,9 @@ export async function recordCountOn(
   ids: CountIds,
   countId: string,
   productId: string,
-  counted: number,
+  counted: Qty,
 ): Promise<CountResult> {
-  if (!Number.isInteger(counted) || counted < 0) throw new Error('La cantidad contada debe ser un número entero de 0 o más');
+  if (!Number.isSafeInteger(counted) || counted < 0) throw new Error('La cantidad contada no es válida');
   let result: CountResult | null = null;
   await db.withTransactionAsync(async () => {
     const count = await db.getFirstAsync<{ store_id: string; status: string }>(
@@ -76,6 +78,7 @@ export async function recordCountOn(
     );
     if (!product || product.store_id !== count.store_id || product.deleted_at !== null) throw new Error('El producto no existe en esta tienda');
     if (!product.track_inventory) throw new Error(`${product.name} no controla inventario`);
+    assertQtyAllowed(counted, await allowsFractionOn(db, productId), product.name);
     const expected = await expectedStockOn(db, productId);
     const diff = countDiff(expected, counted, product.cost_price);
     const now = clock(ids);

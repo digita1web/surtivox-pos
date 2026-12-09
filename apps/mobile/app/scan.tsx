@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, Modal, FlatList, StyleSheet, Vibratio
 import { Ionicons } from '@expo/vector-icons';
 import { type BarcodeScanningResult } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { computeCart, asMinor, asBps } from '@surtivox/pos-core';
+import { computeCart, asMinor, asBps, qtyFromUnits } from '@surtivox/pos-core';
 import { getStore, findProductByBarcode, getMarketPricesCache, type Store, type Product } from '../src/repos';
 import { marketEanForLookup } from '../src/marketPrices';
 import { lowestMarketPrice, type LowestMarketPrice } from '../src/marketPriceSummary';
@@ -128,7 +128,7 @@ export default function Scan() {
       const tracked = tracksInventory(product);
       cart.add(product);
       Vibration.vibrate(40);
-      flash(tracked && product.stock < nextQty ? `${product.name} — agotado, agregado` : `Agregado ${product.name}`, !tracked || product.stock >= nextQty);
+      flash(tracked && product.stock < qtyFromUnits(nextQty) ? `${product.name} — agotado, agregado` : `Agregado ${product.name}`, !tracked || product.stock >= qtyFromUnits(nextQty));
     }
   }, [store, isStock, cart, unknownCode]);
 

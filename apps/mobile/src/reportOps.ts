@@ -1,10 +1,11 @@
+import { asMinor, asQty, multiplyByQty, type Qty } from '@surtivox/pos-core';
 import type { SaleOpsDatabase } from './saleOps.ts';
 import { effectiveItems } from './effectiveLines.ts';
 
 export interface ReportSummary {
   totalSales: number;
   transactions: number;
-  itemsSold: number;
+  itemsSold: Qty;
   grossProfit: number;
   discountTotal: number;
   refundTotal: number;
@@ -43,14 +44,14 @@ export async function reportSummaryOn(db: SaleOpsDatabase, storeId: string, sinc
     );
     group.forEach((r, i) => {
       items += r.quantity;
-      profit += (effective[i]!.effectiveTotal - effective[i]!.effectiveTax) - r.unit_cost * r.quantity;
+      profit += (effective[i]!.effectiveTotal - effective[i]!.effectiveTax) - multiplyByQty(asMinor(r.unit_cost), asQty(r.quantity));
     });
     start = end;
   }
   const ret = await db.getFirstAsync<{ refund: number; items: number; profit: number }>(
     `SELECT COALESCE(SUM(ri.line_total),0) AS refund,
             COALESCE(SUM(ri.quantity),0) AS items,
-            COALESCE(SUM((ri.line_total - ri.tax) - ri.unit_cost * ri.quantity),0) AS profit
+            COALESCE(SUM((ri.line_total - ri.tax) - CAST((ri.unit_cost * ri.quantity + 500) / 1000 AS INTEGER)),0) AS profit
      FROM return_items ri JOIN returns r ON r.id = ri.return_id
      WHERE r.store_id=? AND r.created_at>=?`, [storeId, since],
   );
@@ -59,7 +60,7 @@ export async function reportSummaryOn(db: SaleOpsDatabase, storeId: string, sinc
     transactions: s?.txns ?? 0,
     discountTotal: s?.disc ?? 0,
     refundTotal: ret?.refund ?? 0,
-    itemsSold: items - (ret?.items ?? 0),
+    itemsSold: asQty(items - (ret?.items ?? 0)),
     grossProfit: profit - (ret?.profit ?? 0),
   };
 }

@@ -4,16 +4,16 @@ import { asMinor } from '@surtivox/pos-core';
 import { checkoutSaleOn, recordCustomerPaymentOn, type PaymentMethod } from './checkoutOps.ts';
 import { allowedRefundMethods } from './effectiveLines.ts';
 import { processReturnOn, type RefundMethod } from './returnOps.ts';
-import { ARROZ, NOW, adapter, balanceOf, countOf, makeIds, memoryDb, one } from './moneyKit.test.ts';
+import { ARROZ, NOW, adapter, balanceOf, countOf, line, makeIds, memoryDb, one, u } from './moneyKit.test.ts';
 
 async function saleWith(method: PaymentMethod, customerId: string | null = null) {
   const db = memoryDb();
   const a = adapter(db);
   const ids = makeIds();
-  await checkoutSaleOn(a, ids, 's1', [{ product: ARROZ, quantity: 3 }], { paymentMethod: method, received: asMinor(6000), customerId }, NOW);
+  await checkoutSaleOn(a, ids, 's1', [line(ARROZ, 3)], { paymentMethod: method, received: asMinor(6000), customerId }, NOW);
   const saleId = one<{ id: string }>(db, 'SELECT id FROM sales').id;
   const itemId = one<{ id: string }>(db, 'SELECT id FROM sale_items').id;
-  const refund = (m: RefundMethod, quantity = 1) => processReturnOn(a, ids, 's1', saleId, [{ saleItemId: itemId, quantity }], m, undefined, NOW);
+  const refund = (m: RefundMethod, quantity = 1) => processReturnOn(a, ids, 's1', saleId, [{ saleItemId: itemId, quantity: u(quantity) }], m, undefined, NOW);
   return { db, a, ids, refund };
 }
 

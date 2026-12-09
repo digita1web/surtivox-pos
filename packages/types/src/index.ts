@@ -15,9 +15,13 @@ export type Minor = number & { readonly __brand: 'Minor' };
 /** Basis points: 1% = 100 bps, 100% = 10000 bps. Integer, avoids float rates. */
 export type Bps = number & { readonly __brand: 'Bps' };
 
+/** Quantity in thousandths of a unit: 1,5 m is 1500. Integer, so stock sums are exact. */
+export type Qty = number & { readonly __brand: 'Qty' };
+
 /** Cast helpers. These assert integer-ness; callers own validation upstream. */
 export const asMinor = (n: number): Minor => n as Minor;
 export const asBps = (n: number): Bps => n as Bps;
+export const asQty = (n: number): Qty => n as Qty;
 
 /** Business-entity id. ULID/UUID string, generated at the edge (app), never here. */
 export type Id = string;
