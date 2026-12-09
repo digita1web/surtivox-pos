@@ -7,7 +7,7 @@ Hasta ahora Surtivox solo sabía vender cosas enteras: 1 arroz, 2 aceites. Pero 
 La idea central cabe en una línea: **cada cantidad se guarda como un número entero de milésimas**. 1,5 metros es 1500. Así las sumas son exactas, igual que ya lo son con el dinero.
 
 
-Estado: las decisiones están cerradas y ya están hechos los pasos 1, 2 y 3 (núcleo, migración y operaciones). Faltan los pasos 4 a 7. Fecha: 8 de diciembre de 2026.
+Estado: las decisiones están cerradas y ya están hechos los pasos 1, 2 y 3 (núcleo, migración y operaciones) y la parte a del paso 4 (leer y mostrar). Falta la parte b del 4 (teclear fracciones) y los pasos 5 a 7. Fecha: 8 de diciembre de 2026.
 
 ## Para qué
 
@@ -73,12 +73,28 @@ Hallazgos del paso, que el diseño no había previsto:
 
 Todavía **no sirve para publicar**. Hecho en las pantallas solo lo mínimo para que compile y no se corrompan datos: los puntos de contacto convierten con `qtyFromUnits` y siguen trabajando con enteros.
 
-## Pendiente del paso 4 (lectura y pantallas), inventario verificado
+## Paso 4, parte a: leer y mostrar (hecho)
 
-- `repos.ts`: `Product.stock`, `isLowStock` y `DEFAULT_LOW_STOCK` (5) se comparan con stock en milésimas; la consulta de stock bajo usa `COALESCE(umbral, 5)` (debería ser 5000); `item_count` de ventas y compras, "más vendidos", los puntos de venta de la sugerencia de reposición y la exportación de ventas leen cantidades sin escalar.
-- Pantallas que muestran o escriben cantidades: carrito (`CartBar`, `CheckoutSheet`), tarjetas de producto, `ReceiptModal`, `QuickSaleModal`, `scan`, `reports`, `sale/[id]` (devolución), `stock-count`, `add-product` (stock inicial y actual), `new-purchase`, `reorder` y `unitLabel.stockLabel`.
-- La interfaz debe leer la bandera de fracción para permitir decimales solo donde corresponde, y ofrecer `m`, `cm` y `gal` en la lista de unidades.
-- `lineProfit` y otras funciones del núcleo siguen aceptando enteros: revisar quién las usa.
+Con los datos ya en milésimas, la app vuelve a leer y mostrar todo como antes para los productos enteros. Es lo que hace seguro el cambio de la migración.
+
+- Las consultas de lectura salieron de `repos.ts` a `readOps.ts` y se prueban con una base real: resumen del día, lista de ventas, más vendidos, stock bajo, reposición, compras y exportación de ventas.
+- La consulta de productos (`productSelect.ts`) trae el stock en milésimas y la bandera de fracción de su unidad. El umbral de stock bajo por defecto son 5 unidades, o sea 5000.
+- **La reposición se calcula en unidades**, no en milésimas. `suggestReorder` limita a 500 y redondea hacia arriba, así que con milésimas habría sugerido cantidades absurdas. Una prueba la compara contra una llamada directa en unidades.
+- Todas las pantallas que muestran una cantidad leída de la base pasan por `showQty` o `unitsPhrase`: coma decimal, y solo exactamente uno va en singular. Una prueba de cableado deja por escrito las 14 pantallas y falla si alguna vuelve al texto anterior.
+- El recibo que sale por el diálogo de impresión ya no calcula el precio unitario dividiendo; usa el de la venta.
+- El CSV de productos escribe el stock con punto decimal y suma la columna `unit`, que la importación lee. Así 12,5 m de cable no se pierden en el viaje de ida y vuelta.
+
+## Paso 4, parte b: teclear fracciones (pendiente)
+
+Hoy todo se muestra bien, pero **la app todavía solo deja teclear enteros**. Falta:
+
+- **El carrito.** Guarda la cantidad en unidades enteras (`cart.ts`). Debe guardarla en milésimas y aceptar una cantidad escrita (1,5) en los productos cuya unidad admite fracciones. Afecta a `ProductCard`, `CartBar`, `CheckoutSheet`, `scan`, `FrequentProductCard`, `QuickSaleModal` y `UnknownBarcodeSheet`. Los botones de más y menos siguen sumando uno.
+- **Los campos de cantidad.** Stock inicial y umbral en `add-product`, la cantidad contada en `stock-count` (con `parseCountedQty` y la bandera del producto), y la cantidad de `new-purchase`.
+- **La devolución** en `sale/[id]`: hoy el tope se redondea a unidades enteras.
+- **La lista de unidades** de `add-product`: ofrecer `m`, `cm` y `gal`.
+- **Los textos de unidad** de otras pantallas que pidan una cantidad.
+
+El "modo pistola" (lector USB como teclado) se diseñará con el equipo que pase las pruebas de `pruebas-hardware.md`, no antes.
 
 ## Estado del paso 2 y advertencias
 
